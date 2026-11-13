@@ -1,7 +1,7 @@
-import { useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { Pressable, ScrollView, Switch, Text, View } from 'react-native';
 import { CITIES, cityOf, maghribAt } from '../prayer';
-import { sendTestReminder } from '../reminders';
+import { PendingReminder, listPending, rescheduleAll, sendTestReminder } from '../reminders';
 import { Person } from '../storage';
 import { useStore } from '../store';
 import { useTheme } from '../theme';
@@ -12,6 +12,33 @@ export function SettingsSheet(props: { visible: boolean; onClose: () => void }) 
   const { data, update } = useStore();
   const t = useTheme();
   const [editing, setEditing] = useState<Person | null | 'new'>(null);
+  const [pending, setPending] = useState<PendingReminder[] | null>(null);
+  const [showAll, setShowAll] = useState(false);
+  const [rebuilding, setRebuilding] = useState(false);
+
+  const refreshPending = useCallback(() => {
+    listPending()
+      .then(setPending)
+      .catch(() => setPending([]));
+  }, []);
+  // refresh the list when Settings opens, and shortly after any change (reminders re-plan 0.4 s after a change)
+  useEffect(() => {
+    if (!props.visible) return;
+    const t = setTimeout(refreshPending, 900);
+    return () => clearTimeout(t);
+  }, [props.visible, data, refreshPending]);
+
+  const rebuild = async () => {
+    setRebuilding(true);
+    await rescheduleAll(data).catch(() => {});
+    refreshPending();
+    setRebuilding(false);
+  };
+  const remindersOn = !data.settings.remindersOff;
+  const fmtWhen = (d: Date | null) =>
+    d
+      ? d.toLocaleString(undefined, { weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })
+      : 'Time not recorded';
 
   const { hour, minute } = data.settings;
   const timeLabel = new Date(2000, 0, 1, hour, minute).toLocaleTimeString(undefined, {
@@ -55,9 +82,72 @@ export function SettingsSheet(props: { visible: boolean; onClose: () => void }) 
           title="Add someone" kind="secondary" onPress={() => setEditing('new')} style={{ marginTop: 12 }} />
 
         <SectionTitle>Reminders</SectionTitle>
-        <Card style={{ paddingVertical: 4 }}>
-          <Stepper label="Evening reminder time" value={timeLabel} onMinus={() => bump(-30)} onPlus={() => bump(30)} />
+        <Card style={{ paddingVertical: 8 }}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', paddingVertical: 6 }}>
+            <View style={{ flex: 1, paddingRight: 12 }}>
+              <Text style={{ color: t.text, fontSize: 16 }}>Send reminders</Text>
+              <Text style={{ color: t.muted, fontSize: 13, marginTop: 2 }}>
+                Turn off to pause every reminder from this app.
+              </Text>
+            </View>
+            <Switch
+              value={remindersOn}
+              onValueChange={(on) => update((d) => ({ ...d, settings: { ...d.settings, remindersOff: !on } }))}
+              trackColor={{ true: t.accent, false: t.line }}
+            />
+          </View>
+          {remindersOn ? (
+            <>
+              <View style={{ height: 1, backgroundColor: t.line, marginVertical: 4 }} />
+              <Stepper label="Evening reminder time" value={timeLabel} onMinus={() => bump(-30)} onPlus={() => bump(30)} />
+            </>
+          ) : null}
         </Card>
+
+        <SectionTitle
+          right={
+            pending && pending.length > 5 ? (
+              <Pressable onPress={() => setShowAll((v) => !v)} hitSlop={8}>
+                <Text style={{ color: t.accent, fontWeight: '600' }}>{showAll ? 'Show less' : `See all ${pending.length}`}</Text>
+              </Pressable>
+            ) : undefined
+          }
+        >
+          Coming up on this phone
+        </SectionTitle>
+        <Card style={{ paddingVertical: 4 }}>
+          {pending === null ? (
+            <Text style={{ color: t.muted, paddingVertical: 12 }}>Checking…</Text>
+          ) : pending.length === 0 ? (
+            <Text style={{ color: t.muted, paddingVertical: 12 }}>
+              {remindersOn ? 'Nothing scheduled right now.' : 'Reminders are paused.'}
+            </Text>
+          ) : (
+            (showAll ? pending : pending.slice(0, 5)).map((r, i) => (
+              <View key={r.id} style={{ paddingVertical: 10, borderTopWidth: i ? 1 : 0, borderTopColor: t.line }}>
+                <Text style={{ color: t.muted, fontSize: 12, fontWeight: '600' }}>{fmtWhen(r.at)}</Text>
+                <Text style={{ color: t.text, fontSize: 15, fontWeight: '600', marginTop: 2 }} numberOfLines={1}>
+                  {r.title}
+                </Text>
+                <Text style={{ color: t.muted, fontSize: 13, marginTop: 1 }} numberOfLines={2}>
+                  {r.body}
+                </Text>
+              </View>
+            ))
+          )}
+        </Card>
+        <Button
+          icon="refresh-outline"
+          title={rebuilding ? 'Rebuilding…' : 'Clear & rebuild reminders'}
+          kind="secondary"
+          onPress={rebuild}
+          disabled={rebuilding}
+          style={{ marginTop: 12 }}
+        />
+        <Text style={{ color: t.muted, fontSize: 13, marginTop: 8, lineHeight: 18 }}>
+          This list is everything this app has asked your iPhone to show. A reminder that isn't listed here
+          comes from another copy of the app in Expo Go.
+        </Text>
 
         <SectionTitle>Prayer times</SectionTitle>
         <Card style={{ paddingVertical: 8 }}>

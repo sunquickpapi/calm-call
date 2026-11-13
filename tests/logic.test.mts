@@ -82,4 +82,12 @@ const plan = planReminders(data, now);
 const mumNudge = plan.find((r: any) => r.kind.includes('nudge:mum'));
 assert.ok(mumNudge.body.includes('Ask: how the clinic visit went'), mumNudge.body);
 console.log('plan:', mumNudge.title, '|', mumNudge.body);
+// removing someone leaves no reminders for them
+const removed = { ...data, people: data.people.filter((p: any) => p.id !== 'mum') };
+const left = planReminders(removed, now);
+assert.ok(!left.some((r: any) => r.kind.includes('nudge:mum')), 'removed person still has reminders');
+assert.ok(left.some((r: any) => r.kind.includes('nudge:dad')));
+// every planned reminder is in the future, at most 60
+assert.ok(plan.every((r: any) => r.at.getTime() > now.getTime()) && plan.length <= 60);
+console.log('removed person: ok');
 console.log('ALL OK');

@@ -19,13 +19,29 @@ export function setFamilyInfo(info: Map<string, PersonFamilyInfo>) {
   if (lastData) rescheduleAll(lastData).catch(() => {});
 }
 
+/** Person ids a reminder is about, from the kind tag (e.g. "nudge:abc+date:xyz"). */
+function personIdsOf(kind: unknown): string[] {
+  if (typeof kind !== 'string') return [];
+  return kind
+    .split('+')
+    .filter((k) => k.startsWith('nudge:'))
+    .map((k) => k.slice('nudge:'.length));
+}
+
+/** True when a reminder only concerns people who have since been removed. */
+function isStale(kind: unknown, data: AppData | null): boolean {
+  if (!data) return false;
+  const ids = personIdsOf(kind);
+  if (ids.length === 0 || typeof kind !== 'string' || kind.includes('date:') || kind.includes('topic:')) return false;
+  return ids.every((id) => !data.people.some((p) => p.id === id));
+}
+
 Notifications.setNotificationHandler({
-  handleNotification: async () => ({
-    shouldShowBanner: true,
-    shouldShowList: true,
-    shouldPlaySound: true,
-    shouldSetBadge: false,
-  }),
+  // While the app is open, quietly drop any reminder for someone who was removed
+  handleNotification: async (n) => {
+    const show = !isStale(n.request.content.data?.kind, lastData) && !lastData?.settings.remindersOff;
+    return { shouldShowBanner: show, shouldShowList: show, shouldPlaySound: show, shouldSetBadge: false };
+  },
 });
 
 export async function ensurePermission(): Promise<boolean> {
@@ -43,15 +59,43 @@ export function rescheduleAll(data: AppData): Promise<void> {
   running = running
     .catch(() => {})
     .then(async () => {
-      await Notifications.cancelAllScheduledNotificationsAsync();
+      await cancelEverything();
+      if (data.settings.remindersOff) return;
       for (const r of planReminders(data, new Date(), familyInfo)) {
         await Notifications.scheduleNotificationAsync({
-          content: { title: r.title, body: r.body, sound: true },
+          content: { title: r.title, body: r.body, sound: true, data: { kind: r.kind, at: r.at.getTime() } },
           trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date: r.at },
         });
       }
     });
   return running;
+}
+
+/** Cancel all pending reminders: the bulk call, then one by one for anything it missed. */
+async function cancelEverything(): Promise<void> {
+  await Notifications.cancelAllScheduledNotificationsAsync();
+  const left = await Notifications.getAllScheduledNotificationsAsync().catch(() => []);
+  for (const n of left) await Notifications.cancelScheduledNotificationAsync(n.identifier).catch(() => {});
+}
+
+export type PendingReminder = { id: string; title: string; body: string; at: Date | null };
+
+/** What this copy of the app has queued with iOS, soonest first (for Settings). */
+export async function listPending(): Promise<PendingReminder[]> {
+  await running.catch(() => {});
+  const all = await Notifications.getAllScheduledNotificationsAsync();
+  return all
+    .map((n) => {
+      // iOS only keeps "N seconds after it was scheduled", so the time is stored in the reminder itself
+      const at = n.content.data?.at;
+      return {
+        id: n.identifier,
+        title: n.content.title ?? '',
+        body: n.content.body ?? '',
+        at: typeof at === 'number' ? new Date(at) : null,
+      };
+    })
+    .sort((a, b) => (a.at?.getTime() ?? Infinity) - (b.at?.getTime() ?? Infinity));
 }
 
 export async function sendTestReminder(person: Person | undefined): Promise<void> {

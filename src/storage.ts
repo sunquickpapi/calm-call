@@ -48,6 +48,8 @@ export type Settings = {
   minute: number;
   /** Move reminders that land during Maghrib to just after it. */
   avoidMaghrib: boolean;
+  /** Master switch for every reminder this copy of the app schedules. Missing = on. */
+  remindersOff?: boolean;
   /** Which city's prayer times to use (see src/prayer.ts). */
   city: string;
 };

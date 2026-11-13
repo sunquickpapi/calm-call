@@ -1,4 +1,5 @@
 import { createContext, ReactNode, useCallback, useContext, useEffect, useRef, useState } from 'react';
+import { AppState } from 'react-native';
 import { AppData, DEFAULT_DATA, loadData, saveData } from './storage';
 import { ensurePermission, rescheduleAll } from './reminders';
 
@@ -24,6 +25,18 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       ensurePermission().then(() => rescheduleAll(d).catch(() => {}));
     });
   }, []);
+
+  // Re-sync reminders whenever the app comes back to the front, so the phone's
+  // queue always matches what's in the app (removed people, logged calls, etc.)
+  const latest = useRef(data);
+  latest.current = data;
+  useEffect(() => {
+    if (!loaded) return;
+    const sub = AppState.addEventListener('change', (st) => {
+      if (st === 'active') rescheduleAll(latest.current).catch(() => {});
+    });
+    return () => sub.remove();
+  }, [loaded]);
 
   const update = useCallback((fn: (d: AppData) => AppData) => {
     setData((prev) => {
