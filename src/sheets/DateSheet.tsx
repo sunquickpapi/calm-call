@@ -1,7 +1,8 @@
 import DateTimePicker from '@react-native-community/datetimepicker';
 import { useEffect, useState } from 'react';
-import { Alert, Switch, Text, View } from 'react-native';
-import { ImportantDate, keyToDate, newId, personLabel, todayKey } from '../storage';
+import { Alert, Pressable, Switch, Text, View } from 'react-native';
+import { ImportantDate, formatDay, isEstimate, keyToDate, newId, nextOccurrence, personLabel, todayKey } from '../storage';
+import type { Suggestion } from '../screens/DatesScreen';
 import { useStore } from '../store';
 import { useTheme } from '../theme';
 import { Button, Card, Chip, Field, Sheet, Stepper, base } from '../ui';
@@ -10,7 +11,7 @@ import { Button, Card, Chip, Field, Sheet, Stepper, base } from '../ui';
 export function DateSheet(props: {
   visible: boolean;
   item: ImportantDate | null;
-  suggestion?: { title: string; yearly: boolean };
+  suggestion?: Suggestion;
   onClose: () => void;
 }) {
   const { data, update } = useStore();
@@ -25,6 +26,8 @@ export function DateSheet(props: {
         ...blank(),
         title: props.suggestion?.title ?? '',
         yearly: props.suggestion?.yearly ?? true,
+        personId: props.suggestion?.personId ?? null,
+        rule: props.suggestion?.rule,
       });
   }, [props.visible, props.item, props.suggestion]);
 
@@ -79,6 +82,10 @@ export function DateSheet(props: {
       </View>
 
       <Card style={{ marginTop: 8 }}>
+        {draft.rule ? (
+          <AutoDate draft={draft} onManual={() => setDraft({ ...draft, rule: undefined, date: nextOccurrence(draft) ?? draft.date, yearly: draft.rule !== 'hari-raya' })} />
+        ) : (
+        <>
         <View style={[base.row, { justifyContent: 'space-between' }]}>
           <Text style={{ color: t.text, fontSize: 16 }}>Date</Text>
           <DateTimePicker
@@ -104,6 +111,8 @@ export function DateSheet(props: {
             trackColor={{ true: t.accent, false: t.line }}
           />
         </View>
+        </>
+        )}
         <View style={{ height: 1, backgroundColor: t.line, marginTop: 12 }} />
         <Stepper
           label="Heads-up before"
@@ -118,6 +127,33 @@ export function DateSheet(props: {
 
       {!isNew && <Button title="Delete date" kind="danger" onPress={remove} style={{ marginTop: 28 }} />}
     </Sheet>
+  );
+}
+
+/** For Mother's Day, Father's Day and Hari Raya: shows the date the app worked out. */
+function AutoDate(props: { draft: ImportantDate; onManual: () => void }) {
+  const t = useTheme();
+  const on = nextOccurrence(props.draft);
+  return (
+    <View>
+      <Text style={{ color: t.text, fontSize: 16 }}>Date</Text>
+      <Text style={{ color: t.accent, fontSize: 17, fontWeight: '700', marginTop: 4 }}>
+        {on ? formatDay(on, true) : 'Not known yet'}
+        {on && isEstimate(props.draft, on) ? ' (expected)' : ''}
+      </Text>
+      <Text style={{ color: t.muted, fontSize: 13, marginTop: 4, lineHeight: 18 }}>
+        {props.draft.rule === 'hari-raya'
+          ? on && isEstimate(props.draft, on)
+            ? 'Worked out by Calm Call. The official date is confirmed by moon sighting and may move by a day.'
+            : on
+              ? 'From the official Malaysian public holiday list. Calm Call moves it every year.'
+              : "Calm Call doesn't know this year's date yet. Set it yourself for now."
+          : 'Worked out by Calm Call every year.'}
+      </Text>
+      <Pressable onPress={props.onManual} hitSlop={8} style={{ marginTop: 10 }}>
+        <Text style={{ color: t.accent, fontWeight: '600' }}>Set the date myself instead</Text>
+      </Pressable>
+    </View>
   );
 }
 

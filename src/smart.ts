@@ -10,6 +10,7 @@ import {
   addDays,
   daysBetween,
   formatRange,
+  isAsk,
   keyToDate,
   openTopics,
   todayKey,
@@ -30,15 +31,15 @@ export function talkingPoints(data: AppData, personId: string, now = new Date())
   const out: TalkingPoint[] = [];
   const topics = openTopics(data.topics, personId);
 
-  // 1. Follow-ups that are due (or overdue) come first
+  // 1. Questions: follow-ups that are due (or overdue), then undated "ask" items
   const due = topics
-    .filter((t) => t.dueDate && t.dueDate <= addDays(today, 1))
-    .sort((a, b) => (a.dueDate ?? '').localeCompare(b.dueDate ?? ''));
-  for (const t of due) out.push({ kind: 'followup', text: `Ask: ${stripAsk(t.text)}`, icon: 'help-circle-outline' });
+    .filter((t) => isAsk(t) && (!t.dueDate || t.dueDate <= addDays(today, 1)))
+    .sort((a, b) => (a.dueDate ?? '0').localeCompare(b.dueDate ?? '0'));
+  for (const t of due) out.push({ kind: 'followup', text: asQuestion(t.text), icon: 'help-circle-outline' });
 
   // 2. News you saved to tell them (their own first, then "everyone")
   const tell = topics
-    .filter((t) => !t.dueDate)
+    .filter((t) => !isAsk(t))
     .sort((a, b) => Number(a.personId === null) - Number(b.personId === null) || a.createdAt.localeCompare(b.createdAt));
   for (const t of tell) out.push({ kind: 'tell', text: `Tell them: ${t.text}`, icon: 'chatbubble-ellipses-outline' });
 
@@ -61,7 +62,14 @@ export function talkingPoints(data: AppData, personId: string, now = new Date())
 
 /** "Ask how it went: X" → "how it went: X" so it reads well after "Ask:". */
 function stripAsk(text: string): string {
-  return text.replace(/^ask( them)?:?\s+/i, '');
+  return text.replace(/^\s*ask( them)?:\s*/i, '');
+}
+
+/** "ask her about the trip" → "Ask her about the trip"; "how the trip went" → "Ask: how the trip went". */
+function asQuestion(text: string): string {
+  const t = text.trim();
+  if (/^(ask|tanya)\b/i.test(t) && !/^ask( them)?:/i.test(t)) return t.charAt(0).toUpperCase() + t.slice(1);
+  return `Ask: ${stripAsk(t)}`;
 }
 
 function lastNote(calls: CallEntry[], personId: string): CallEntry | null {
@@ -111,9 +119,9 @@ export function usualGap(calls: CallEntry[], personId: string): number | null {
  */
 export function reminderReason(data: AppData, personId: string, daysSinceCall: number): string | null {
   const topics: Topic[] = openTopics(data.topics, personId);
-  const followUp = topics.find((t) => t.dueDate);
-  if (followUp) return `Ask: ${stripAsk(followUp.text)}`;
-  const own = topics.find((t) => !t.dueDate && t.personId === personId) ?? topics.find((t) => !t.dueDate);
+  const followUp = topics.find((t) => t.dueDate) ?? topics.find((t) => isAsk(t));
+  if (followUp) return asQuestion(followUp.text);
+  const own = topics.find((t) => !isAsk(t) && t.personId === personId) ?? topics.find((t) => !isAsk(t));
   if (own) return `You haven't told them yet: ${own.text}`;
   const gap = usualGap(data.calls, personId);
   if (gap !== null && daysSinceCall > gap + 2) return `Longer than usual. You normally call every ${gap} day${gap > 1 ? 's' : ''}.`;

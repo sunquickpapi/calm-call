@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Pressable, ScrollView, Switch, Text, View } from 'react-native';
+import { Alert, Pressable, ScrollView, Switch, Text, View } from 'react-native';
+import { exportBackup, pickBackup } from '../backup';
 import { CITIES, cityOf, maghribAt } from '../prayer';
 import { PendingReminder, listPending, rescheduleAll, sendTestReminder } from '../reminders';
-import { Person } from '../storage';
+import { Person, formatDay, todayKey } from '../storage';
 import { useStore } from '../store';
 import { useTheme } from '../theme';
 import { Avatar, Button, Card, Chevron, Chip, SectionTitle, Sheet, Stepper } from '../ui';
@@ -35,6 +36,38 @@ export function SettingsSheet(props: { visible: boolean; onClose: () => void }) 
     setRebuilding(false);
   };
   const remindersOn = !data.settings.remindersOff;
+
+  const doExport = async () => {
+    try {
+      await exportBackup(data);
+      update((d) => ({ ...d, settings: { ...d.settings, lastBackup: todayKey() } }));
+    } catch (e) {
+      Alert.alert("Couldn't make a backup", e instanceof Error ? e.message : String(e));
+    }
+  };
+
+  const doRestore = async () => {
+    try {
+      const b = await pickBackup();
+      if (!b) return;
+      const when = b.exportedAt ? new Date(b.exportedAt).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' }) : 'an earlier date';
+      Alert.alert(
+        'Restore this backup?',
+        `From ${when}: ${b.data.people.length} people, ${b.data.calls.length} calls, ${b.data.dates.length} dates.\n\nThis replaces everything on this phone.`,
+        [
+          { text: 'Cancel', style: 'cancel' },
+          {
+            text: 'Restore',
+            style: 'destructive',
+            // keep this phone's own Family Circle link: circle access belongs to the phone, not the file
+            onPress: () => update((d) => ({ ...b.data, family: d.family ?? null })),
+          },
+        ],
+      );
+    } catch (e) {
+      Alert.alert("Couldn't restore", e instanceof Error ? e.message : String(e));
+    }
+  };
   const fmtWhen = (d: Date | null) =>
     d
       ? d.toLocaleString(undefined, { weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })
@@ -148,6 +181,19 @@ export function SettingsSheet(props: { visible: boolean; onClose: () => void }) 
           This list is everything this app has asked your iPhone to show. A reminder that isn't listed here
           comes from another copy of the app in Expo Go.
         </Text>
+
+        <SectionTitle>Backup</SectionTitle>
+        <Card>
+          <Text style={{ color: t.text, fontSize: 15, lineHeight: 21 }}>
+            Your people, calls, notes and dates live only on this phone. Save a backup to Files or iCloud Drive so
+            nothing is lost if you delete Expo Go or change phones.
+          </Text>
+          <Text style={{ color: t.muted, fontSize: 13, marginTop: 6 }}>
+            {data.settings.lastBackup ? `Last backup: ${formatDay(data.settings.lastBackup, true)}` : 'No backup yet'}
+          </Text>
+        </Card>
+        <Button icon="cloud-upload-outline" title="Save a backup" kind="secondary" onPress={doExport} style={{ marginTop: 12 }} />
+        <Button icon="cloud-download-outline" title="Restore from a backup" kind="secondary" onPress={doRestore} style={{ marginTop: 10 }} />
 
         <SectionTitle>Prayer times</SectionTitle>
         <Card style={{ paddingVertical: 8 }}>

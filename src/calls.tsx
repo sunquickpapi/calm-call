@@ -21,31 +21,50 @@ const Ctx = createContext<Calls | null>(null);
 export function CallsProvider({ children }: { children: ReactNode }) {
   const { data, update } = useStore();
   const family = useFamily();
-  const [afterCallId, setAfterCallId] = useState<string | null>(null);
-  const pending = useRef<{ callId: string; leftAt: number } | null>(null);
+  /** The after-call sheet: which entry, whether you dialled, and whether that entry is new today. */
+  const [afterCall, setAfterCall] = useState<{
+    id: string;
+    personId: string | null;
+    date: string;
+    dialed: boolean;
+    fresh: boolean;
+  } | null>(null);
+  const pending = useRef<{ callId: string; personId: string; date: string; fresh: boolean; leftAt: number } | null>(null);
 
-  /** One entry per person per day; returns the id of today's entry. */
+  /** One entry per person per day; returns today's entry and whether it was just created. */
   const record = useCallback(
-    (personId: string | null): string => {
+    (personId: string | null): { id: string; fresh: boolean } => {
       const date = todayKey();
       const existing = data.calls.find((c) => c.date === date && c.personId === personId);
       family.postCall(personId, date); // shares it with the Family Circle (if this person is shared)
-      if (existing) return existing.id;
+      if (existing) return { id: existing.id, fresh: false };
       const now = new Date();
       const entry: CallEntry = { id: newId(), date, personId, time: now.getHours() * 60 + now.getMinutes() };
       update((d) => ({ ...d, calls: [...d.calls, entry] }));
-      return entry.id;
+      return { id: entry.id, fresh: true };
     },
     [data.calls, update, family],
   );
+
+  /** Takes back a call that didn't happen (only if it was created by this dial, never an earlier real call). */
+  const unlog = useCallback(
+    (callId: string, personId: string | null, date: string) => {
+      update((d) => ({ ...d, calls: d.calls.filter((x) => x.id !== callId) }));
+      family.removeCall(personId, date);
+    },
+    [update, family],
+  );
+  const latestUnlog = useRef(unlog);
+  latestUnlog.current = unlog;
 
   // When you come back from the Phone app, show the after-call sheet
   useEffect(() => {
     const sub = AppState.addEventListener('change', (state) => {
       if (state !== 'active' || !pending.current) return;
-      const { callId, leftAt } = pending.current;
+      const { callId, personId, date, fresh, leftAt } = pending.current;
       pending.current = null;
-      if (Date.now() - leftAt > 3000) setAfterCallId(callId); // skip if they cancelled the dial prompt
+      if (Date.now() - leftAt > 3000) setAfterCall({ id: callId, personId, date, dialed: true, fresh });
+      else if (fresh) latestUnlog.current(callId, personId, date); // they cancelled the "Call Mum?" prompt
     });
     return () => sub.remove();
   }, []);
@@ -54,24 +73,26 @@ export function CallsProvider({ children }: { children: ReactNode }) {
     (personId: string) => {
       const person = data.people.find((p) => p.id === personId);
       if (!person?.phone) return;
-      const callId = record(personId);
-      pending.current = { callId, leftAt: Date.now() };
+      const { id: callId, fresh } = record(personId);
+      const date = todayKey();
+      pending.current = { callId, personId, date, fresh, leftAt: Date.now() };
       Linking.openURL(contactUrl(person)).catch(() => {
         pending.current = null;
+        if (fresh) unlog(callId, personId, date);
         Alert.alert(
           person.via === 'whatsapp' ? "Couldn't open WhatsApp" : "Couldn't open the dialer",
           'Check the phone number in Settings.',
         );
       });
     },
-    [data.people, record],
+    [data.people, record, unlog],
   );
 
   const logCall = useCallback(
     (personId: string | null, askAfter = false) => {
-      const id = record(personId);
+      const { id, fresh } = record(personId);
       // small delay lets any closing sheet finish its animation first
-      if (askAfter) setTimeout(() => setAfterCallId(id), 600);
+      if (askAfter) setTimeout(() => setAfterCall({ id, personId, date: todayKey(), dialed: false, fresh }), 600);
     },
     [record],
   );
@@ -112,7 +133,15 @@ export function CallsProvider({ children }: { children: ReactNode }) {
   return (
     <Ctx.Provider value={{ startCall, logCall, logIncoming }}>
       {children}
-      <AfterCallSheet callId={afterCallId} onClose={() => setAfterCallId(null)} />
+      <AfterCallSheet
+        callId={afterCall?.id ?? null}
+        dialed={!!afterCall?.dialed}
+        onNoAnswer={() => {
+          if (afterCall?.fresh) unlog(afterCall.id, afterCall.personId, afterCall.date);
+          setAfterCall(null);
+        }}
+        onClose={() => setAfterCall(null)}
+      />
     </Ctx.Provider>
   );
 }

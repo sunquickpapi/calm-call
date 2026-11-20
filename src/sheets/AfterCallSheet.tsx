@@ -16,7 +16,13 @@ const FOLLOW_UP = [
 ];
 
 /** Shown when you come back to the app after a call: tick off topics, jot a note, set a follow-up. */
-export function AfterCallSheet(props: { callId: string | null; onClose: () => void }) {
+export function AfterCallSheet(props: {
+  callId: string | null;
+  /** true when you tapped Call/WhatsApp in the app (then "Didn't get through" is offered) */
+  dialed?: boolean;
+  onNoAnswer?: () => void;
+  onClose: () => void;
+}) {
   const { data, update } = useStore();
   const family = useFamily();
   const [shareNote, setShareNote] = useState(true);
@@ -94,9 +100,7 @@ export function AfterCallSheet(props: { callId: string | null; onClose: () => vo
     const aiDates = (ai?.dates ?? [])
       .filter((_, i) => picked.has(`d${i}`))
       .map((x) => ({ id: newId(), title: x.title, personId: call.personId, date: x.date, yearly: x.yearly, remindDaysBefore: 1 }));
-    const followUpText =
-      followText.trim() ||
-      (note.trim() ? `Ask how it went: ${note.trim()}` : 'Check in on how things are going');
+    const followUpText = followText.trim() || defaultFollowUp(note, ai?.followUps[0]?.text);
     update((d) => ({
       ...d,
       calls: d.calls.map((c) => (c.id === call.id ? { ...c, note: note.trim() || undefined } : c)),
@@ -144,6 +148,15 @@ export function AfterCallSheet(props: { callId: string | null; onClose: () => vo
           </View>
         </View>
       </View>
+      {props.dialed && props.onNoAnswer ? (
+        <Button
+          icon="close-circle-outline"
+          kind="secondary"
+          title="Didn't get through"
+          onPress={props.onNoAnswer}
+          style={{ marginTop: 14 }}
+        />
+      ) : null}
 
       {topics.length > 0 && (
         <>
@@ -240,7 +253,7 @@ export function AfterCallSheet(props: { callId: string | null; onClose: () => vo
           <Field
             value={followText}
             onChangeText={setFollowText}
-            placeholder={note ? `Ask how it went: ${note}` : 'e.g. Ask how the appointment went'}
+            placeholder={note.trim() ? defaultFollowUp(note, ai?.followUps[0]?.text) : 'e.g. Ask how the appointment went'}
           />
           <Text style={{ color: t.muted, fontSize: 13 }}>
             You'll get a reminder on {formatDay(addDays(todayKey(), followDays))}, and it'll show on{' '}
@@ -250,4 +263,13 @@ export function AfterCallSheet(props: { callId: string | null; onClose: () => vo
       )}
     </Sheet>
   );
+}
+
+/** A short follow-up line: the AI's own one if there is one, else the note's first sentence. */
+export function defaultFollowUp(note: string, aiFollowUp?: string): string {
+  if (aiFollowUp) return aiFollowUp;
+  const first = note.trim().split(/[.!?]\s+|\n/)[0]?.replace(/[.!?]+$/, '').trim() ?? '';
+  if (!first) return 'Check in on how things are going';
+  const short = first.length > 70 ? `${first.slice(0, 67).trimEnd()}…` : first;
+  return `Ask how it went: ${short}`;
 }

@@ -62,12 +62,12 @@ const data = { ...DEFAULT_DATA,
   ],
 };
 const pts = smart.talkingPoints(data, 'mum', now);
-assert.deepEqual(pts.map((p: any) => p.text), ['Ask: how the clinic visit went', 'Tell them: Got the internship', "Tok's birthday is in 6 days", 'Last time: Mak has a cough']);
+assert.deepEqual(pts.map((p: any) => p.text), ['Ask how the clinic visit went', 'Tell them: Got the internship', "Tok's birthday is in 6 days", 'Last time: Mak has a cough']);
 const lt = smart.learnedTime(data.calls, 'mum', now);
 assert.equal(lt.hits, 3); assert.equal(lt.total, 4); assert.equal(lt.start, 20 * 60 + 30); console.log('learned:', lt.label);
 assert.equal(smart.learnedTime(data.calls, 'dad', now), null);
 assert.equal(smart.usualGap(data.calls, 'mum'), 5);
-assert.equal(smart.reminderReason(data, 'mum', 12), 'Ask: how the clinic visit went');
+assert.equal(smart.reminderReason(data, 'mum', 12), 'Ask how the clinic visit went');
 assert.equal(smart.reminderReason(data, 'dad', 12), "You haven't told them yet: Got the internship");
 assert.equal(smart.reminderReason({ ...data, topics: [] }, 'mum', 9), 'Longer than usual. You normally call every 5 days.');
 assert.equal(smart.reminderReason({ ...data, topics: [] }, 'mum', 6), null);
@@ -80,7 +80,7 @@ console.log('smart: ok');
 const { planReminders } = await import(P + 'src/plan.ts');
 const plan = planReminders(data, now);
 const mumNudge = plan.find((r: any) => r.kind.includes('nudge:mum'));
-assert.ok(mumNudge.body.includes('Ask: how the clinic visit went'), mumNudge.body);
+assert.ok(mumNudge.body.includes('Ask how the clinic visit went'), mumNudge.body);
 console.log('plan:', mumNudge.title, '|', mumNudge.body);
 // removing someone leaves no reminders for them
 const removed = { ...data, people: data.people.filter((p: any) => p.id !== 'mum') };
@@ -90,4 +90,51 @@ assert.ok(left.some((r: any) => r.kind.includes('nudge:dad')));
 // every planned reminder is in the future, at most 60
 assert.ok(plan.every((r: any) => r.at.getTime() > now.getTime()) && plan.length <= 60);
 console.log('removed person: ok');
+// ---- Tell vs Ask ----
+const st = await import(P + 'src/storage.ts');
+assert.equal(st.isAsk({ text: 'ask her about appointment with her doctor' }), true);
+assert.equal(st.isAsk({ text: 'Tanya Abah pasal kereta' }), true);
+assert.equal(st.isAsk({ text: 'Got the internship' }), false);
+assert.equal(st.isAsk({ text: 'Asking price went up', kind: 'tell' }), false); // an explicit choice wins
+assert.equal(st.isAsk({ text: 'Trip', dueDate: '2026-11-21' }), true);
+const askData = { ...DEFAULT_DATA, topics: [
+  { id: 'q', personId: 'mum', text: 'ask her about appointment with her doctor', done: false, createdAt: '2026-11-01' },
+  { id: 'n', personId: 'mum', text: 'Got the internship', done: false, createdAt: '2026-11-01' },
+] };
+assert.deepEqual(smart.talkingPoints(askData, 'mum', now).map((p: any) => p.text),
+  ['Ask her about appointment with her doctor', 'Tell them: Got the internship']);
+console.log('tell vs ask: ok');
+
+// ---- dates the app works out itself ----
+assert.equal(st.ruleDate('mothers-day', 2027), '2027-05-09');
+assert.equal(st.ruleDate('fathers-day', 2027), '2027-06-20');
+assert.equal(st.ruleDate('mothers-day', 2026), '2026-05-10');
+assert.equal(st.ruleDate('fathers-day', 2026), '2026-06-21');
+assert.equal(st.ruleDate('hari-raya', 2027), '2027-03-10');
+assert.equal(st.ruleDate('hari-raya', 2035), null);
+const raya = { id: 'r', title: 'Hari Raya', personId: null, date: '2026-01-01', yearly: true, remindDaysBefore: 3, rule: 'hari-raya' };
+assert.equal(st.nextOccurrence(raya, new Date(2026, 10, 20)), '2027-03-10');
+assert.equal(st.nextOccurrence(raya, new Date(2027, 2, 10)), '2027-03-10'); // on the day itself
+assert.equal(st.nextOccurrence(raya, new Date(2027, 2, 11)), '2028-02-27');
+assert.equal(st.isEstimate(raya, '2027-03-10'), false);
+assert.equal(st.isEstimate(raya, '2028-02-27'), true);
+const mday = { ...raya, id: 'm', rule: 'mothers-day' };
+assert.equal(st.nextOccurrence(mday, new Date(2026, 10, 20)), '2027-05-09');
+// reminders get planned for rule dates
+const ruleplan = planReminders({ ...DEFAULT_DATA, dates: [mday] }, new Date(2027, 4, 1));
+assert.ok(ruleplan.some((r: any) => r.kind === 'date:m' && r.at.getDate() === 9 && r.at.getMonth() === 4));
+console.log('auto dates: ok');
+
+// ---- backup ----
+const text = st.makeBackup(data, new Date('2026-11-20T08:00:00Z'));
+const back = st.parseBackup(text);
+assert.deepEqual(back.data.people, data.people);
+assert.equal(back.data.calls.length, data.calls.length);
+assert.equal(back.exportedAt, '2026-11-20T08:00:00.000Z');
+assert.equal(st.parseBackup('not json'), null);
+assert.equal(st.parseBackup(JSON.stringify({ app: 'other', data })), null);
+assert.equal(st.parseBackup(JSON.stringify({ app: 'calm-call', data: { people: [], calls: [] } })), null);
+const partial = st.parseBackup(JSON.stringify({ app: 'calm-call', data: { people: [{ id: 'a', name: 'Mak' }], calls: [] } }));
+assert.deepEqual(partial.data.topics, []); assert.equal(partial.data.settings.hour, 20);
+console.log('backup: ok');
 console.log('ALL OK');

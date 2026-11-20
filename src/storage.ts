@@ -32,6 +32,8 @@ export type Topic = {
   done: boolean;
   createdAt: string; // YYYY-MM-DD
   dueDate?: string; // YYYY-MM-DD, for follow-ups
+  /** 'ask' = a question for them ("ask how the trip went"), otherwise news to tell them. */
+  kind?: 'tell' | 'ask';
 };
 
 export type ImportantDate = {
@@ -41,7 +43,11 @@ export type ImportantDate = {
   date: string; // YYYY-MM-DD (year ignored when yearly)
   yearly: boolean; // birthdays: true. Hari Raya moves each year: false
   remindDaysBefore: number;
+  /** Dates the app works out by itself each year (then `date` is ignored). */
+  rule?: DateRule;
 };
+
+export type DateRule = 'mothers-day' | 'fathers-day' | 'hari-raya';
 
 export type Settings = {
   hour: number;
@@ -52,6 +58,8 @@ export type Settings = {
   remindersOff?: boolean;
   /** Which city's prayer times to use (see src/prayer.ts). */
   city: string;
+  /** When a backup was last exported (YYYY-MM-DD). */
+  lastBackup?: string;
 };
 
 export type AppData = {
@@ -229,14 +237,58 @@ export function inWindow(p: Person, d: Date): boolean {
   return start <= end ? m >= start && m < end : m >= start || m < end;
 }
 
+/** A question to ask them (follow-ups, items marked Ask, or text starting with "ask"/"tanya"). */
+export function isAsk(t: Pick<Topic, 'kind' | 'dueDate' | 'text'>): boolean {
+  if (t.kind) return t.kind === 'ask';
+  return !!t.dueDate || /^\s*(ask|tanya)\b/i.test(t.text);
+}
+
 export function openTopics(topics: Topic[], personId: string): Topic[] {
   return topics.filter((t) => !t.done && (t.personId === personId || t.personId === null));
 }
 
 // ---------- Important dates ----------
+/**
+ * Hari Raya Aidilfitri (first day) in Malaysia. 2026–2027 are the official public holidays;
+ * later years are expected dates (the official date is confirmed by moon sighting).
+ */
+export const HARI_RAYA: Record<number, { date: string; official: boolean }> = {
+  2026: { date: '2026-03-21', official: true },
+  2027: { date: '2027-03-10', official: true },
+  2028: { date: '2028-02-27', official: false },
+  2029: { date: '2029-02-15', official: false },
+  2030: { date: '2030-02-05', official: false },
+};
+
+/** The nth Sunday of a month: Mother's Day = 2nd Sunday of May, Father's Day = 3rd Sunday of June. */
+function nthSunday(year: number, month: number, n: number): string {
+  const first = new Date(year, month, 1);
+  const firstSunday = 1 + ((7 - first.getDay()) % 7);
+  return todayKey(new Date(year, month, firstSunday + (n - 1) * 7));
+}
+
+/** Where a rule-based date falls in a given year (null when we don't know it yet). */
+export function ruleDate(rule: DateRule, year: number): string | null {
+  if (rule === 'mothers-day') return nthSunday(year, 4, 2);
+  if (rule === 'fathers-day') return nthSunday(year, 5, 3);
+  return HARI_RAYA[year]?.date ?? null;
+}
+
+/** True when a Hari Raya date is an estimate rather than the official holiday. */
+export function isEstimate(d: ImportantDate, on: string): boolean {
+  return d.rule === 'hari-raya' && HARI_RAYA[Number(on.slice(0, 4))]?.official === false;
+}
+
 /** Next date (today or later) this event happens, or null if a one-off date has passed. */
 export function nextOccurrence(d: ImportantDate, now = new Date()): string | null {
   const today = todayKey(now);
+  if (d.rule) {
+    for (const year of [now.getFullYear(), now.getFullYear() + 1]) {
+      const key = ruleDate(d.rule, year);
+      if (key && key >= today) return key;
+    }
+    return null;
+  }
   if (!d.yearly) return d.date >= today ? d.date : null;
   const [, m, day] = d.date.split('-').map(Number);
   for (const year of [now.getFullYear(), now.getFullYear() + 1]) {
@@ -257,4 +309,38 @@ export function upcomingDates(
     .filter((x): x is { item: ImportantDate; on: string } => x.on !== null)
     .map((x) => ({ ...x, inDays: daysBetween(now, keyToDate(x.on)) }))
     .sort((a, b) => a.on.localeCompare(b.on));
+}
+
+// ---------- Backup ----------
+export type Backup = { app: 'calm-call'; exportedAt: string; data: AppData };
+
+export function makeBackup(data: AppData, now = new Date()): string {
+  const b: Backup = { app: 'calm-call', exportedAt: now.toISOString(), data };
+  return JSON.stringify(b, null, 1);
+}
+
+/** Reads a backup file. Returns null (never throws) when it isn't a valid Calm Call backup. */
+export function parseBackup(text: string): Backup | null {
+  try {
+    const b = JSON.parse(text) as Partial<Backup>;
+    const d = b?.data as Partial<AppData> | undefined;
+    if (b?.app !== 'calm-call' || !d || !Array.isArray(d.people) || !Array.isArray(d.calls)) return null;
+    const people = d.people.filter((p) => p && typeof p.id === 'string' && typeof p.name === 'string');
+    if (people.length === 0) return null;
+    return {
+      app: 'calm-call',
+      exportedAt: typeof b.exportedAt === 'string' ? b.exportedAt : '',
+      data: {
+        version: 2,
+        people,
+        calls: d.calls.filter((c) => c && typeof c.id === 'string' && typeof c.date === 'string'),
+        topics: Array.isArray(d.topics) ? d.topics : [],
+        dates: Array.isArray(d.dates) ? d.dates : [],
+        settings: { ...DEFAULT_DATA.settings, ...(d.settings ?? {}) },
+        family: d.family ?? null,
+      },
+    };
+  } catch {
+    return null;
+  }
 }

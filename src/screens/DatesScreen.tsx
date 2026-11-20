@@ -1,19 +1,21 @@
 import { useState } from 'react';
 import { Pressable, ScrollView, Text, View } from 'react-native';
 import { DateSheet } from '../sheets/DateSheet';
-import { ImportantDate, formatDay, upcomingDates } from '../storage';
+import { DateRule, ImportantDate, formatDay, isEstimate, upcomingDates } from '../storage';
 import { useStore } from '../store';
 import { useTheme } from '../theme';
 import { Button, Card, Chevron, Chip, Icon, SectionTitle, base } from '../ui';
 
-const EXTRA_SUGGESTIONS = [
+export type Suggestion = { title: string; yearly: boolean; personId?: string | null; rule?: DateRule };
+
+const EXTRA_SUGGESTIONS: Suggestion[] = [
   { title: "Parents' anniversary", yearly: true },
-  { title: 'Hari Raya', yearly: false },
-  { title: "Mother's Day", yearly: false },
-  { title: "Father's Day", yearly: false },
+  { title: 'Hari Raya', yearly: true, rule: 'hari-raya' },
+  { title: "Mother's Day", yearly: true, rule: 'mothers-day' },
+  { title: "Father's Day", yearly: true, rule: 'fathers-day' },
 ];
 
-type Editing = { item: ImportantDate | null; suggestion?: { title: string; yearly: boolean } } | null;
+type Editing = { item: ImportantDate | null; suggestion?: Suggestion } | null;
 
 export function DatesScreen(props: { now: Date }) {
   const { data } = useStore();
@@ -23,7 +25,7 @@ export function DatesScreen(props: { now: Date }) {
   const upcoming = upcomingDates(data.dates, props.now);
   const past = data.dates.filter((d) => !upcoming.some((u) => u.item.id === d.id));
   const suggestions = [
-    ...data.people.map((p) => ({ title: `${p.name}'s birthday`, yearly: true })),
+    ...data.people.map((p): Suggestion => ({ title: `${p.name}'s birthday`, yearly: true, personId: p.id })),
     ...EXTRA_SUGGESTIONS,
   ];
   const unused = suggestions.filter((s) => !data.dates.some((d) => d.title === s.title));
@@ -76,7 +78,8 @@ export function DatesScreen(props: { now: Date }) {
                   <Text style={{ color: t.text, fontSize: 17, fontWeight: '700' }}>{item.title}</Text>
                   <Text style={{ color: t.muted, fontSize: 13, marginTop: 2 }}>
                     {formatDay(on, true)}
-                    {item.yearly ? ' · every year' : ''}
+                    {isEstimate(item, on) ? ' (expected)' : ''}
+                    {item.rule ? ' · set automatically' : item.yearly ? ' · every year' : ''}
                     {nameOf(item.personId) ? ` · ${nameOf(item.personId)}` : ''}
                   </Text>
                 </View>
@@ -96,7 +99,7 @@ export function DatesScreen(props: { now: Date }) {
             ))}
           </View>
           <Text style={{ color: t.muted, fontSize: 13, marginTop: 4, lineHeight: 18 }}>
-            Hari Raya, Mother's Day and Father's Day change date each year, so add the date for this year.
+            Hari Raya, Mother's Day and Father's Day move each year. Calm Call works out the date for you.
           </Text>
         </>
       )}

@@ -57,10 +57,10 @@ built around how families in Malaysia actually talk (Malay–English notes, Magh
 
 **Staying in touch**
 - **Your people:** parents, grandparents, siblings, each with their own "remind me after N days". The most overdue person is always at the top.
-- **One-tap calling:** phone or WhatsApp. When you come back, *"How was the call?"* lets you tick off topics, save a note and set a follow-up.
-- **Things to tell them:** save news as it happens so you never run out of things to say.
+- **One-tap calling:** phone or WhatsApp. When you come back, *"How was the call?"* lets you tick off topics, save a note and set a follow-up. If they didn't pick up, *"Didn't get through"* takes the call back, so your countdown and streak stay honest.
+- **Things to tell them, things to ask them:** save news as it happens, and questions to ask, so you never run out of things to say.
 - **Follow-ups:** "Ask how the clinic visit went" comes back on the day you choose.
-- **Important dates:** birthdays, anniversaries, Hari Raya, with a heads-up before and a reminder on the day.
+- **Important dates:** birthdays and anniversaries, plus Hari Raya, Mother's Day and Father's Day worked out automatically every year, with a heads-up before and a reminder on the day.
 - **History:** weekly calling streak 🔥, monthly calendar and notes from past calls.
 
 **Smart timing**
@@ -81,7 +81,7 @@ built around how families in Malaysia actually talk (Malay–English notes, Magh
   <img src="docs/ai.png" alt="AI note helper: say it messy, get it tidy" />
 </p>
 
-**Also:** Siri & Shortcuts links, emoji or initials avatars, light and dark mode, opening animation that respects Reduce Motion.
+**Also:** backup and restore to Files or iCloud Drive, a view of every reminder queued on the phone, Siri & Shortcuts links, emoji or initials avatars, light and dark mode, opening animation that respects Reduce Motion.
 
 ## How it works
 

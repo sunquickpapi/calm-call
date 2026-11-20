@@ -5,11 +5,11 @@ import { effectiveDays } from '../family/effective';
 import { laterDay } from '../family/turns';
 import { useFamily } from '../family/family';
 import { callVerb } from '../contact';
-import { formatDay, lastCallKey, newId, openTopics, personStatus, todayKey } from '../storage';
+import { formatDay, isAsk, lastCallKey, newId, openTopics, personStatus, todayKey } from '../storage';
 import { learnedTime, talkingPoints } from '../smart';
 import { useStore } from '../store';
 import { statusColor, useTheme } from '../theme';
-import { Avatar, Button, Card, Checkbox, Field, Icon, PointList, SectionTitle, Sheet } from '../ui';
+import { Avatar, Button, Card, Checkbox, Chip, Field, Icon, PointList, SectionTitle, Sheet, base } from '../ui';
 import { PersonEditSheet } from './PersonEditSheet';
 
 /** Everything about one person: status, things to tell them, call button. */
@@ -19,6 +19,9 @@ export function PersonSheet(props: { personId: string | null; onClose: () => voi
   const family = useFamily();
   const t = useTheme();
   const [text, setText] = useState('');
+  /** null = decide from the text ("ask…" → Ask), until you tap Tell or Ask yourself */
+  const [kindPick, setKindPick] = useState<'tell' | 'ask' | null>(null);
+  const kind = kindPick ?? (isAsk({ text }) ? 'ask' : 'tell');
   const [editing, setEditing] = useState(false);
 
   const person = data.people.find((p) => p.id === props.personId);
@@ -28,8 +31,8 @@ export function PersonSheet(props: { personId: string | null; onClose: () => voi
   const days = person ? effectiveDays(data.calls, person.id, famInfo) : null;
   const status = person ? personStatus(days, person.everyDays) : 'none';
   const topics = person ? openTopics(data.topics, person.id) : [];
-  const followUps = topics.filter((x) => x.dueDate);
-  const toTell = topics.filter((x) => !x.dueDate);
+  const followUps = topics.filter((x) => isAsk(x));
+  const toTell = topics.filter((x) => !isAsk(x));
   const pastNotes = person
     ? data.calls
         .filter((c) => c.personId === person.id && c.note)
@@ -43,10 +46,11 @@ export function PersonSheet(props: { personId: string | null; onClose: () => voi
       ...d,
       topics: [
         ...d.topics,
-        { id: newId(), personId: person.id, text: text.trim(), done: false, createdAt: todayKey() },
+        { id: newId(), personId: person.id, text: text.trim(), done: false, createdAt: todayKey(), kind },
       ],
     }));
     setText('');
+    setKindPick(null);
   };
 
   const toggle = (id: string) =>
@@ -141,7 +145,7 @@ export function PersonSheet(props: { personId: string | null; onClose: () => voi
                   checked={x.done}
                   onPress={() => toggle(x.id)}
                   label={x.text}
-                  sub={x.dueDate ? `Follow up ${formatDay(x.dueDate)}` : undefined}
+                  sub={x.dueDate ? `Follow up ${formatDay(x.dueDate)}` : x.personId === null ? 'For everyone' : undefined}
                 />
               ))}
             </Card>
@@ -167,14 +171,18 @@ export function PersonSheet(props: { personId: string | null; onClose: () => voi
           )}
         </Card>
         <View style={{ marginTop: 12 }}>
+          <View style={[base.wrap, { marginBottom: 2 }]}>
+            <Chip label="Tell them" selected={kind === 'tell'} onPress={() => setKindPick('tell')} />
+            <Chip label="Ask them" selected={kind === 'ask'} onPress={() => setKindPick('ask')} />
+          </View>
           <Field
             value={text}
             onChangeText={setText}
-            placeholder="e.g. Got my exam result, A for Calculus"
+            placeholder={kind === 'ask' ? 'e.g. How did the clinic visit go?' : 'e.g. Got my exam result, A for Calculus'}
             onSubmitEditing={addTopic}
             returnKeyType="done"
           />
-          <Button title="Add" kind="secondary" onPress={addTopic} disabled={!text.trim()} />
+          <Button title={kind === 'ask' ? 'Add question' : 'Add'} kind="secondary" onPress={addTopic} disabled={!text.trim()} />
         </View>
 
         {pastNotes.length > 0 && (
