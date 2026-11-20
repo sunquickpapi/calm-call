@@ -45,6 +45,8 @@ export type ImportantDate = {
   remindDaysBefore: number;
   /** Dates the app works out by itself each year (then `date` is ignored). */
   rule?: DateRule;
+  /** Yearly dates: the year in `date` is real (birth year, wedding year), so ages can be shown. */
+  yearKnown?: boolean;
 };
 
 export type DateRule = 'mothers-day' | 'fathers-day' | 'hari-raya';
@@ -272,6 +274,20 @@ export function ruleDate(rule: DateRule, year: number): string | null {
   if (rule === 'mothers-day') return nthSunday(year, 4, 2);
   if (rule === 'fathers-day') return nthSunday(year, 5, 3);
   return HARI_RAYA[year]?.date ?? null;
+}
+
+/** How many years on that date: 60 for a birthday turning 60. Null unless the year is known. */
+export function yearsOn(d: ImportantDate, on: string): number | null {
+  if (!d.yearly || d.rule || !d.yearKnown) return null;
+  const n = Number(on.slice(0, 4)) - Number(d.date.slice(0, 4));
+  return n > 0 ? n : null;
+}
+
+/** "turns 60" for birthdays, "30 years" for anniversaries and everything else. */
+export function yearsLabel(d: ImportantDate, on: string): string | null {
+  const n = yearsOn(d, on);
+  if (n === null) return null;
+  return /birthday|hari jadi|harijadi|lahir/i.test(d.title) ? `turns ${n}` : `${n} years`;
 }
 
 /** True when a Hari Raya date is an estimate rather than the official holiday. */

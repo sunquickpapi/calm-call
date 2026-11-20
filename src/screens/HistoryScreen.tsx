@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Alert, Pressable, ScrollView, Text, View } from 'react-native';
-import { bestWeeklyStreak, callsInMonth, monthGrid, weeklyStreak } from '../stats';
+import { bestWeeklyStreak, callsInMonth, monthGrid, personStats, weeklyStreak } from '../stats';
+import { CallEditSheet } from '../sheets/CallEditSheet';
 import { CallEntry, formatDay, personLabel, todayKey } from '../storage';
 import { useStore } from '../store';
 import { useFamily } from '../family/family';
@@ -15,6 +16,8 @@ export function HistoryScreen(props: { now: Date }) {
   const t = useTheme();
   const [month, setMonth] = useState({ y: props.now.getFullYear(), m: props.now.getMonth() });
   const [selected, setSelected] = useState<string | null>(null);
+  const [shown, setShown] = useState(15);
+  const [editingCall, setEditingCall] = useState<CallEntry | null>(null);
 
   const streak = weeklyStreak(data.calls, props.now);
   const best = bestWeeklyStreak(data.calls);
@@ -44,9 +47,8 @@ export function HistoryScreen(props: { now: Date }) {
       } },
     ]);
 
-  const list = (selected ? byDay.get(selected) ?? [] : [...data.calls])
-    .sort((a, b) => b.date.localeCompare(a.date))
-    .slice(0, selected ? 20 : 15);
+  const all = (selected ? byDay.get(selected) ?? [] : [...data.calls]).sort((a, b) => b.date.localeCompare(a.date));
+  const list = selected ? all : all.slice(0, shown);
 
   return (
     <ScrollView contentContainerStyle={{ padding: 20, paddingBottom: 40 }}>
@@ -135,15 +137,37 @@ export function HistoryScreen(props: { now: Date }) {
       </Card>
 
       {data.people.length > 0 && (
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 12 }}>
-          {data.people.map((p) => (
-            <View key={p.id} style={{ backgroundColor: t.chip, borderRadius: 999, paddingHorizontal: 12, paddingVertical: 6 }}>
-              <Text style={{ color: t.text, fontSize: 13 }}>
-                {personLabel(p)}: {inMonth.filter((c) => c.personId === p.id).length}
-              </Text>
-            </View>
-          ))}
-        </View>
+        <>
+          <SectionTitle>Per person</SectionTitle>
+          <Card style={{ paddingVertical: 4 }}>
+            {data.people.map((p, i) => {
+              const st = personStats(data.calls, p.id, props.now);
+              const inThisMonth = inMonth.filter((c) => c.personId === p.id).length;
+              return (
+                <View
+                  key={p.id}
+                  style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 12, borderTopWidth: i ? 1 : 0, borderTopColor: t.line }}
+                >
+                  <Avatar emoji={p.emoji} size={36} />
+                  <View style={{ flex: 1 }}>
+                    <Text style={{ color: t.text, fontSize: 16, fontWeight: '600' }}>{p.name}</Text>
+                    <Text style={{ color: t.muted, fontSize: 13, marginTop: 2, lineHeight: 18 }}>
+                      {st.total === 0
+                        ? 'No calls yet'
+                        : [
+                            `${inThisMonth} in ${new Date(month.y, month.m, 1).toLocaleDateString(undefined, { month: 'long' })}`,
+                            st.usualGap !== null ? `usually every ${st.usualGap} day${st.usualGap === 1 ? '' : 's'}` : null,
+                            st.longestGap !== null ? `longest gap ${st.longestGap} days` : null,
+                          ]
+                            .filter(Boolean)
+                            .join(' · ')}
+                    </Text>
+                  </View>
+                </View>
+              );
+            })}
+          </Card>
+        </>
       )}
 
       <SectionTitle>{selected ? formatDay(selected) : 'Recent calls'}</SectionTitle>
@@ -156,6 +180,7 @@ export function HistoryScreen(props: { now: Date }) {
           list.map((c, i) => (
             <Pressable
               key={c.id}
+              onPress={() => setEditingCall(c)}
               onLongPress={() => remove(c)}
               style={{ paddingVertical: 12, borderTopWidth: i ? 1 : 0, borderTopColor: t.line }}
             >
@@ -177,9 +202,15 @@ export function HistoryScreen(props: { now: Date }) {
           ))
         )}
       </Card>
+      {!selected && all.length > shown ? (
+        <Pressable onPress={() => setShown((n) => n + 20)} hitSlop={8} style={{ marginTop: 12, alignItems: 'center' }}>
+          <Text style={{ color: t.accent, fontWeight: '600', fontSize: 15 }}>See more ({all.length - shown} older)</Text>
+        </Pressable>
+      ) : null}
       <Text style={{ color: t.muted, fontSize: 12, marginTop: 8, textAlign: 'center' }}>
-        Press and hold a call to delete it.
+        Tap a call to change who it was with or its note.
       </Text>
+      <CallEditSheet call={editingCall} onClose={() => setEditingCall(null)} />
     </ScrollView>
   );
 }

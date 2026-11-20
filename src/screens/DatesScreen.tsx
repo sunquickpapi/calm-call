@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Pressable, ScrollView, Text, View } from 'react-native';
 import { DateSheet } from '../sheets/DateSheet';
-import { DateRule, ImportantDate, formatDay, isEstimate, upcomingDates } from '../storage';
+import { DateRule, ImportantDate, formatDay, isEstimate, upcomingDates, yearsLabel } from '../storage';
 import { useStore } from '../store';
 import { useTheme } from '../theme';
 import { Button, Card, Chevron, Chip, Icon, SectionTitle, base } from '../ui';
@@ -75,7 +75,10 @@ export function DatesScreen(props: { now: Date }) {
                   </Text>
                 </View>
                 <View style={{ flex: 1 }}>
-                  <Text style={{ color: t.text, fontSize: 17, fontWeight: '700' }}>{item.title}</Text>
+                  <Text style={{ color: t.text, fontSize: 17, fontWeight: '700' }}>
+                    {item.title}
+                    {yearsLabel(item, on) ? <Text style={{ color: t.accent }}>{` · ${yearsLabel(item, on)}`}</Text> : null}
+                  </Text>
                   <Text style={{ color: t.muted, fontSize: 13, marginTop: 2 }}>
                     {formatDay(on, true)}
                     {isEstimate(item, on) ? ' (expected)' : ''}

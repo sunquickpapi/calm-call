@@ -209,6 +209,7 @@ export function Chip(props: { label: string; selected: boolean; onPress: () => v
 export function Checkbox(props: {
   checked: boolean;
   onPress: () => void;
+  onLongPress?: () => void;
   label: string;
   sub?: string;
   /** Cross out ticked items (to-do style). Turn off for plain selection lists. */
@@ -219,6 +220,7 @@ export function Checkbox(props: {
   return (
     <Pressable
       onPress={props.onPress}
+      onLongPress={props.onLongPress}
       style={{ flexDirection: 'row', alignItems: 'flex-start', paddingVertical: 10, gap: 12 }}
       accessibilityRole="checkbox"
       accessibilityState={{ checked: props.checked }}

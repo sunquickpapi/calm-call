@@ -1,15 +1,15 @@
 import { useState } from 'react';
-import { Pressable, Text, View } from 'react-native';
+import { Alert, Pressable, Text, View } from 'react-native';
 import { useCalls } from '../calls';
 import { effectiveDays } from '../family/effective';
 import { laterDay } from '../family/turns';
 import { useFamily } from '../family/family';
 import { callVerb } from '../contact';
-import { formatDay, isAsk, lastCallKey, newId, openTopics, personStatus, todayKey } from '../storage';
-import { learnedTime, talkingPoints } from '../smart';
+import { Topic, formatDay, isAsk, lastCallKey, newId, openTopics, personStatus, todayKey, upcomingDates, yearsLabel } from '../storage';
+import { learnedTime } from '../smart';
 import { useStore } from '../store';
 import { statusColor, useTheme } from '../theme';
-import { Avatar, Button, Card, Checkbox, Chip, Field, Icon, PointList, SectionTitle, Sheet, base } from '../ui';
+import { Avatar, Button, Card, Checkbox, Chip, Field, Icon, SectionTitle, Sheet, base } from '../ui';
 import { PersonEditSheet } from './PersonEditSheet';
 
 /** Everything about one person: status, things to tell them, call button. */
@@ -23,6 +23,7 @@ export function PersonSheet(props: { personId: string | null; onClose: () => voi
   const [kindPick, setKindPick] = useState<'tell' | 'ask' | null>(null);
   const kind = kindPick ?? (isAsk({ text }) ? 'ask' : 'tell');
   const [editing, setEditing] = useState(false);
+  const [allNotes, setAllNotes] = useState(false);
 
   const person = data.people.find((p) => p.id === props.personId);
   const visible = !!person;
@@ -37,7 +38,6 @@ export function PersonSheet(props: { personId: string | null; onClose: () => voi
     ? data.calls
         .filter((c) => c.personId === person.id && c.note)
         .sort((a, b) => b.date.localeCompare(a.date))
-        .slice(0, 3)
     : [];
 
   const addTopic = () => {
@@ -57,7 +57,42 @@ export function PersonSheet(props: { personId: string | null; onClose: () => voi
     update((d) => ({ ...d, topics: d.topics.map((x) => (x.id === id ? { ...x, done: !x.done } : x)) }));
 
   if (!person) return null;
-  const points = talkingPoints(data, person.id);
+  // their dates (and family-wide ones) in the next 2 weeks
+  const soonDates = upcomingDates(data.dates).filter(
+    (d) => d.inDays <= 14 && (d.item.personId === null || d.item.personId === person.id),
+  );
+
+  /** Press and hold an item: edit it, move it between "everyone" and this person, or delete it. */
+  const itemMenu = (x: Topic) => {
+    const patch = (fn: (t: Topic) => Topic | null) =>
+      update((d) => ({
+        ...d,
+        topics: d.topics.flatMap((y) => (y.id === x.id ? (fn(y) ? [fn(y) as Topic] : []) : [y])),
+      }));
+    Alert.alert(x.text, undefined, [
+      {
+        text: 'Edit',
+        onPress: () =>
+          Alert.prompt(
+            'Edit',
+            undefined,
+            (v) => v.trim() && patch((y) => ({ ...y, text: v.trim() })),
+            'plain-text',
+            x.text,
+          ),
+      },
+      {
+        text: isAsk(x) ? 'Make it news to tell' : 'Make it a question to ask',
+        onPress: () => patch((y) => ({ ...y, kind: isAsk(y) ? 'tell' : 'ask', dueDate: isAsk(y) ? undefined : y.dueDate })),
+      },
+      {
+        text: x.personId === null ? `Only for ${person.name}` : 'For everyone',
+        onPress: () => patch((y) => ({ ...y, personId: y.personId === null ? person.id : null })),
+      },
+      { text: 'Delete', style: 'destructive', onPress: () => patch(() => null) },
+      { text: 'Cancel', style: 'cancel' },
+    ]);
+  };
   const usual = learnedTime(data.calls, person.id);
   const useUsualTime = () =>
     usual &&
@@ -87,14 +122,66 @@ export function PersonSheet(props: { personId: string | null; onClose: () => voi
           ) : null}
         </Card>
 
-        {points.length > 0 && (
-          <>
-            <SectionTitle>Before you call</SectionTitle>
-            <Card>
-              <PointList points={points} color={t.accent} textColor={t.text} />
-            </Card>
-          </>
-        )}
+        <SectionTitle>Before you call</SectionTitle>
+        <Card style={{ paddingVertical: 4 }}>
+          {followUps.length + toTell.length + soonDates.length === 0 ? (
+            <Text style={{ color: t.muted, paddingVertical: 12 }}>
+              Nothing yet. Save news and questions as they come up, so you never run out of things to say.
+            </Text>
+          ) : null}
+          {followUps.map((x) => (
+            <Checkbox
+              key={x.id}
+              checked={x.done}
+              onPress={() => toggle(x.id)}
+              onLongPress={() => itemMenu(x)}
+              label={x.text}
+              sub={[x.dueDate ? `Ask · follow up ${formatDay(x.dueDate)}` : 'Ask', x.personId === null ? 'for everyone' : null]
+                .filter(Boolean)
+                .join(' · ')}
+            />
+          ))}
+          {toTell.map((x) => (
+            <Checkbox
+              key={x.id}
+              checked={x.done}
+              onPress={() => toggle(x.id)}
+              onLongPress={() => itemMenu(x)}
+              label={x.text}
+              sub={x.personId === null ? 'Tell · for everyone' : 'Tell'}
+            />
+          ))}
+          {soonDates.map((d, i) => (
+            <View
+              key={d.item.id}
+              style={{ flexDirection: 'row', gap: 10, paddingVertical: 12, borderTopWidth: followUps.length + toTell.length + i ? 1 : 0, borderTopColor: t.line }}
+            >
+              <Icon name="gift-outline" size={20} color={t.accent} />
+              <Text style={{ flex: 1, color: t.text, fontSize: 16 }}>
+                {d.item.title} {d.inDays === 0 ? 'is today' : d.inDays === 1 ? 'is tomorrow' : `in ${d.inDays} days`}
+                {yearsLabel(d.item, d.on) ? ` (${yearsLabel(d.item, d.on)})` : ''}
+              </Text>
+            </View>
+          ))}
+        </Card>
+        {followUps.length + toTell.length > 0 ? (
+          <Text style={{ color: t.muted, fontSize: 12, marginTop: 6 }}>Tick when you've mentioned it. Press and hold to edit, move or delete.</Text>
+        ) : null}
+        <View style={{ marginTop: 12 }}>
+          <View style={[base.wrap, { marginBottom: 2 }]}>
+            <Chip label="Tell them" selected={kind === 'tell'} onPress={() => setKindPick('tell')} />
+            <Chip label="Ask them" selected={kind === 'ask'} onPress={() => setKindPick('ask')} />
+          </View>
+          <Field
+            value={text}
+            onChangeText={setText}
+            placeholder={kind === 'ask' ? 'e.g. How did the clinic visit go?' : 'e.g. Got my exam result, A for Calculus'}
+            onSubmitEditing={addTopic}
+            returnKeyType="done"
+          />
+          <Button title={kind === 'ask' ? 'Add question' : 'Add'} kind="secondary" onPress={addTopic} disabled={!text.trim()} />
+        </View>
+
 
         {usual && (
           <Card style={{ marginTop: 12 }}>
@@ -135,61 +222,23 @@ export function PersonSheet(props: { personId: string | null; onClose: () => voi
           style={{ marginTop: 10 }}
         />
 
-        {followUps.length > 0 && (
-          <>
-            <SectionTitle>Ask them about</SectionTitle>
-            <Card style={{ paddingVertical: 4 }}>
-              {followUps.map((x) => (
-                <Checkbox
-                  key={x.id}
-                  checked={x.done}
-                  onPress={() => toggle(x.id)}
-                  label={x.text}
-                  sub={x.dueDate ? `Follow up ${formatDay(x.dueDate)}` : x.personId === null ? 'For everyone' : undefined}
-                />
-              ))}
-            </Card>
-          </>
-        )}
-
-        <SectionTitle>Things to tell them</SectionTitle>
-        <Card style={{ paddingVertical: 4 }}>
-          {toTell.length === 0 ? (
-            <Text style={{ color: t.muted, paddingVertical: 12 }}>
-              Nothing yet. Add news as it happens so you never run out of things to say.
-            </Text>
-          ) : (
-            toTell.map((x) => (
-              <Checkbox
-                key={x.id}
-                checked={x.done}
-                onPress={() => toggle(x.id)}
-                label={x.text}
-                sub={x.personId === null ? 'For everyone' : undefined}
-              />
-            ))
-          )}
-        </Card>
-        <View style={{ marginTop: 12 }}>
-          <View style={[base.wrap, { marginBottom: 2 }]}>
-            <Chip label="Tell them" selected={kind === 'tell'} onPress={() => setKindPick('tell')} />
-            <Chip label="Ask them" selected={kind === 'ask'} onPress={() => setKindPick('ask')} />
-          </View>
-          <Field
-            value={text}
-            onChangeText={setText}
-            placeholder={kind === 'ask' ? 'e.g. How did the clinic visit go?' : 'e.g. Got my exam result, A for Calculus'}
-            onSubmitEditing={addTopic}
-            returnKeyType="done"
-          />
-          <Button title={kind === 'ask' ? 'Add question' : 'Add'} kind="secondary" onPress={addTopic} disabled={!text.trim()} />
-        </View>
-
         {pastNotes.length > 0 && (
           <>
-            <SectionTitle>From recent calls</SectionTitle>
+            <SectionTitle
+              right={
+                pastNotes.length > 3 ? (
+                  <Pressable onPress={() => setAllNotes((v) => !v)} hitSlop={8}>
+                    <Text style={{ color: t.accent, fontWeight: '600' }}>
+                      {allNotes ? 'Show less' : `See all ${pastNotes.length}`}
+                    </Text>
+                  </Pressable>
+                ) : undefined
+              }
+            >
+              From recent calls
+            </SectionTitle>
             <Card style={{ paddingVertical: 4 }}>
-              {pastNotes.map((c, i) => (
+              {(allNotes ? pastNotes : pastNotes.slice(0, 3)).map((c, i) => (
                 <View
                   key={c.id}
                   style={{ paddingVertical: 10, borderTopWidth: i ? 1 : 0, borderTopColor: t.line }}

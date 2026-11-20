@@ -7,6 +7,7 @@ import {
   lastCallKey,
   nextOccurrence,
   openTopics,
+  yearsLabel,
   todayKey,
 } from './storage';
 import { avoidMaghrib } from './prayer';
@@ -86,18 +87,20 @@ export function planReminders(
     const on = nextOccurrence(d, now);
     if (!on) continue;
     const who = data.people.find((p) => p.id === d.personId);
+    const years = yearsLabel(d, on);
+    const tag = years ? ` (${years})` : '';
     if (d.remindDaysBefore > 0) {
       const n = d.remindDaysBefore;
       plan.push({
         at: at(addDays(on, -n)),
-        title: `📅 ${d.title} in ${n} day${n > 1 ? 's' : ''}`,
+        title: `📅 ${d.title} in ${n} day${n > 1 ? 's' : ''}${tag}`,
         body: who ? `Plan something for ${who.name}?` : 'Time to plan ahead.',
         kind: `date:${d.id}`,
       });
     }
     plan.push({
       at: at(on, 9, 0),
-      title: `🎉 Today: ${d.title}`,
+      title: `🎉 Today: ${d.title}${tag}`,
       body: who ? `Don't forget to call ${who.name} today!` : "Don't forget to give them a call today!",
       kind: `date:${d.id}`,
     });

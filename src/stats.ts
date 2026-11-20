@@ -51,3 +51,41 @@ export function monthGrid(year: number, month: number): (string | null)[][] {
   for (let i = 0; i < cells.length; i += 7) rows.push(cells.slice(i, i + 7));
   return rows;
 }
+
+export type PersonStats = {
+  total: number; // calls ever logged with them
+  thisYear: number;
+  usualGap: number | null; // typical days between calls (median)
+  longestGap: number | null; // longest stretch without a call, in the last 12 months
+  sinceLast: number | null; // days since the last call
+};
+
+/** Per-person numbers for History: how often you usually call and the longest gap. */
+export function personStats(calls: CallEntry[], personId: string, now = new Date()): PersonStats {
+  const today = todayKey(now);
+  const days = [...new Set(calls.filter((c) => c.personId === personId && c.date <= today).map((c) => c.date))].sort();
+  const yearAgo = addDays(today, -365);
+  const gaps: number[] = [];
+  let longest: number | null = null;
+  for (let i = 1; i < days.length; i++) {
+    const g = daysBetweenKeys(days[i - 1], days[i]);
+    gaps.push(g);
+    if (days[i] >= yearAgo) longest = Math.max(longest ?? 0, g);
+  }
+  const last = days[days.length - 1];
+  const sinceLast = last ? daysBetweenKeys(last, today) : null;
+  // the current stretch counts too, if it's already the longest
+  if (sinceLast !== null && days.length > 1) longest = Math.max(longest ?? 0, sinceLast);
+  const sorted = [...gaps].sort((a, b) => a - b);
+  return {
+    total: days.length,
+    thisYear: days.filter((d) => d.startsWith(String(now.getFullYear()))).length,
+    usualGap: sorted.length >= 2 ? sorted[Math.floor(sorted.length / 2)] : null,
+    longestGap: longest,
+    sinceLast,
+  };
+}
+
+function daysBetweenKeys(a: string, b: string): number {
+  return Math.round((keyToDate(b).getTime() - keyToDate(a).getTime()) / 86_400_000);
+}

@@ -45,7 +45,8 @@ export function HomeScreen(props: { now: Date; onOpenDates: () => void }) {
   const afterMaghrib = maghribWindow(props.now, data.settings.city).end;
   const usual = top && !top.p.window ? learnedTime(data.calls, top.p.id, props.now) : null;
   const points = top && top.status !== 'good' ? talkingPoints(data, top.p.id, props.now).slice(0, 2) : [];
-  const timing = !top
+  // "Good time to call" only matters when someone is due; when everyone's fine it just confuses
+  const timing = !top || top.status === 'good'
     ? null
     : maghribNow
       ? `It's Maghrib now. Better to call after ${afterMaghrib.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })}.`
@@ -95,8 +96,10 @@ export function HomeScreen(props: { now: Date; onOpenDates: () => void }) {
           <Text style={{ fontSize: 14, color: t.muted, marginTop: 6 }}>
             {top.days === null
               ? 'Your first call starts the count.'
-              : `Last call with ${top.p.name} was ${top.days === 0 ? 'today' : `${top.days} day${top.days > 1 ? 's' : ''} ago`}.`}
-            {top.topics > 0 ? ` ${top.topics} thing${top.topics > 1 ? 's' : ''} to tell them.` : ''}
+              : top.status === 'good'
+                ? nextUpLine(top.p.name, top.p.everyDays - top.days)
+                : `Last call with ${top.p.name} was ${top.days === 0 ? 'today' : `${top.days} day${top.days > 1 ? 's' : ''} ago`}.`}
+            {top.status !== 'good' && top.topics > 0 ? ` ${top.topics} thing${top.topics > 1 ? 's' : ''} to tell them.` : ''}
           </Text>
           {timing ? (
             <View style={[base.row, { gap: 6, marginTop: 10 }]}>
@@ -156,8 +159,14 @@ export function HomeScreen(props: { now: Date; onOpenDates: () => void }) {
                 ) : null}
               </View>
               <View style={{ alignItems: 'flex-end' }}>
-                <Text style={{ fontSize: 26, fontWeight: '800', color: statusColor(t, status) }}>{days ?? '–'}</Text>
-                <Text style={{ fontSize: 12, color: t.muted }}>days</Text>
+                {days === 0 ? (
+                  <Text style={{ fontSize: 17, fontWeight: '800', color: statusColor(t, status) }}>Today</Text>
+                ) : (
+                  <>
+                    <Text style={{ fontSize: 26, fontWeight: '800', color: statusColor(t, status) }}>{days ?? '–'}</Text>
+                    <Text style={{ fontSize: 12, color: t.muted }}>{days === 1 ? 'day' : 'days'}</Text>
+                  </>
+                )}
               </View>
               <Pressable
                 onPress={() => (p.phone ? startCall(p.id) : setOpenPerson(p.id))}
@@ -230,4 +239,11 @@ export function HomeScreen(props: { now: Date; onOpenDates: () => void }) {
       <SettingsSheet visible={settingsOpen} onClose={() => setSettingsOpen(false)} />
     </ScrollView>
   );
+}
+
+/** "Next up: Dad in 5 days." for the hero card when everyone is up to date. */
+export function nextUpLine(name: string, dueIn: number): string {
+  if (dueIn <= 0) return `Next up: ${name}, today.`;
+  if (dueIn === 1) return `Next up: ${name}, tomorrow.`;
+  return `Next up: ${name} in ${dueIn} days.`;
 }

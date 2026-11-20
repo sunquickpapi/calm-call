@@ -60,8 +60,8 @@ built around how families in Malaysia actually talk (Malay–English notes, Magh
 - **One-tap calling:** phone or WhatsApp. When you come back, *"How was the call?"* lets you tick off topics, save a note and set a follow-up. If they didn't pick up, *"Didn't get through"* takes the call back, so your countdown and streak stay honest.
 - **Things to tell them, things to ask them:** save news as it happens, and questions to ask, so you never run out of things to say.
 - **Follow-ups:** "Ask how the clinic visit went" comes back on the day you choose.
-- **Important dates:** birthdays and anniversaries, plus Hari Raya, Mother's Day and Father's Day worked out automatically every year, with a heads-up before and a reminder on the day.
-- **History:** weekly calling streak 🔥, monthly calendar and notes from past calls.
+- **Important dates:** birthdays and anniversaries, plus Hari Raya, Mother's Day and Father's Day worked out automatically every year, with ages ("Mak turns 60"), a heads-up before and a reminder on the day.
+- **History:** weekly calling streak 🔥, monthly calendar, notes from past calls, and per-person stats (how often you usually call, longest gap). Tap any call to fix who it was with.
 
 **Smart timing**
 - **Best time to call:** set when each person is usually free, or let the app learn it from your call history ("You usually reach Mak around 8:30–10:30 PM").

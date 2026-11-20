@@ -137,4 +137,26 @@ assert.equal(st.parseBackup(JSON.stringify({ app: 'calm-call', data: { people: [
 const partial = st.parseBackup(JSON.stringify({ app: 'calm-call', data: { people: [{ id: 'a', name: 'Mak' }], calls: [] } }));
 assert.deepEqual(partial.data.topics, []); assert.equal(partial.data.settings.hour, 20);
 console.log('backup: ok');
+// ---- per-person stats (History) ----
+const stats = await import(P + 'src/stats.ts');
+const sc = ['2026-10-01', '2026-10-04', '2026-10-07', '2026-10-17', '2026-10-20'].map((d, i) => ({ id: 'c' + i, date: d, personId: 'mum' }));
+const ps = stats.personStats([...sc, { id: 'x', date: '2026-10-05', personId: 'dad' }, { id: 'dup', date: '2026-10-20', personId: 'mum' }], 'mum', new Date(2026, 9, 25));
+assert.equal(ps.total, 5);            // same-day duplicates count once
+assert.equal(ps.usualGap, 3);         // gaps 3,3,10,3 -> median 3
+assert.equal(ps.longestGap, 10);
+assert.equal(ps.sinceLast, 5);
+const ps2 = stats.personStats(sc, 'mum', new Date(2026, 10, 20)); // 31 days since the last call
+assert.equal(ps2.longestGap, 31);     // the current stretch counts when it's the longest
+assert.deepEqual(stats.personStats(sc, 'dad', new Date(2026, 9, 25)), { total: 0, thisYear: 0, usualGap: null, longestGap: null, sinceLast: null });
+console.log('person stats: ok');
+
+// ---- ages on birthdays ----
+const bday = { id: 'b', title: "Mak's birthday", personId: 'mum', date: '1966-12-01', yearly: true, remindDaysBefore: 3, yearKnown: true };
+assert.equal(st.yearsLabel(bday, '2026-12-01'), 'turns 60');
+assert.equal(st.yearsLabel({ ...bday, title: "Parents' anniversary", date: '1996-06-01' }, '2027-06-01'), '31 years');
+assert.equal(st.yearsLabel({ ...bday, yearKnown: undefined }, '2026-12-01'), null); // year not confirmed: no age
+assert.equal(st.yearsLabel({ ...bday, date: '2026-12-01' }, '2026-12-01'), null);
+const agePlan = planReminders({ ...DEFAULT_DATA, dates: [bday] }, new Date(2026, 10, 20));
+assert.ok(agePlan.some((r: any) => r.title === "🎉 Today: Mak's birthday (turns 60)"), agePlan.map((r: any) => r.title).join(' | '));
+console.log('ages: ok');
 console.log('ALL OK');

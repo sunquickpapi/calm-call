@@ -1,7 +1,7 @@
 import DateTimePicker from '@react-native-community/datetimepicker';
 import { useEffect, useState } from 'react';
 import { Alert, Pressable, Switch, Text, View } from 'react-native';
-import { ImportantDate, formatDay, isEstimate, keyToDate, newId, nextOccurrence, personLabel, todayKey } from '../storage';
+import { ImportantDate, formatDay, isEstimate, keyToDate, newId, nextOccurrence, personLabel, todayKey, yearsLabel } from '../storage';
 import type { Suggestion } from '../screens/DatesScreen';
 import { useStore } from '../store';
 import { useTheme } from '../theme';
@@ -111,6 +111,28 @@ export function DateSheet(props: {
             trackColor={{ true: t.accent, false: t.line }}
           />
         </View>
+        {draft.yearly ? (
+          <>
+            <View style={{ height: 1, backgroundColor: t.line, marginVertical: 12 }} />
+            <View style={[base.row, { justifyContent: 'space-between' }]}>
+              <View style={{ flex: 1, paddingRight: 12 }}>
+                <Text style={{ color: t.text, fontSize: 16 }}>The year is the real one</Text>
+                <Text style={{ color: t.muted, fontSize: 13, marginTop: 2, lineHeight: 18 }}>
+                  {draft.yearKnown
+                    ? yearsLabel(draft, nextOccurrence(draft) ?? draft.date)
+                      ? `Shows "${yearsLabel(draft, nextOccurrence(draft) ?? draft.date)}" next time.`
+                      : 'Pick the year they were born (or married) above.'
+                    : 'Turn on and pick the birth year to show their age, e.g. "turns 60".'}
+                </Text>
+              </View>
+              <Switch
+                value={!!draft.yearKnown}
+                onValueChange={(yearKnown) => setDraft({ ...draft, yearKnown })}
+                trackColor={{ true: t.accent, false: t.line }}
+              />
+            </View>
+          </>
+        ) : null}
         </>
         )}
         <View style={{ height: 1, backgroundColor: t.line, marginTop: 12 }} />
