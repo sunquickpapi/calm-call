@@ -113,6 +113,14 @@ iPhone (Expo app)
    ```
 3. Scan the QR code with your iPhone camera.
 
+### Run it as a real app on your iPhone (Xcode, free Apple ID)
+Its own icon, its own notifications, and no Expo Go needed. Needs a Mac with Xcode and CocoaPods (`brew install cocoapods`).
+```bash
+npx expo prebuild -p ios     # generates the Xcode project in ios/
+open ios/CalmCall.xcworkspace
+```
+In Xcode, pick your Apple ID under **Signing & Capabilities → Team**, set **Product → Scheme → Edit Scheme → Run → Build Configuration** to **Release**, choose your iPhone and press **Run**. Or, after signing once, just run `npm run iphone`. With a free Apple ID the app has to be re-run from Xcode every 7 days (your data stays).
+
 ### Your own backend (optional)
 The app works fully offline without it; the Family Circle and AI helper need these.
 

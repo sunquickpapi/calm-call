@@ -8,7 +8,7 @@
     "userInterfaceStyle": "automatic",
     "ios": {
       "supportsTablet": false,
-      "bundleIdentifier": "com.yourname.callparents"
+      "bundleIdentifier": "com.fvlnzm.calmcall"
     },
     "android": {
       "adaptiveIcon": {
@@ -23,6 +23,7 @@
       "favicon": "./assets/favicon.png"
     },
     "plugins": [
+      "./plugins/withoutPushEntitlement",
       "expo-notifications"
     ],
     "runtimeVersion": {
@@ -34,13 +35,17 @@
       "backgroundColor": "#FBF6EF"
     },
     "updates": {
-      "url": "https://u.expo.dev/61edc67b-5910-4f33-8c46-ec63fffbcd4a"
+      "url": "https://u.expo.dev/61edc67b-5910-4f33-8c46-ec63fffbcd4a",
+      "requestHeaders": {
+        "expo-channel-name": "main"
+      }
     },
     "extra": {
       "eas": {
         "projectId": "61edc67b-5910-4f33-8c46-ec63fffbcd4a"
       }
     },
-    "owner": "fvlnzm"
+    "owner": "fvlnzm",
+    "scheme": "calmcall"
   }
 }
