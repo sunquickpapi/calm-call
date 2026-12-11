@@ -24,7 +24,9 @@
     },
     "plugins": [
       "./plugins/withoutPushEntitlement",
-      "expo-notifications"
+      "expo-notifications",
+      "expo-sharing",
+      "expo-status-bar"
     ],
     "runtimeVersion": {
       "policy": "sdkVersion"

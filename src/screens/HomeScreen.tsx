@@ -1,3 +1,4 @@
+import { TAB_BAR_SPACE } from '../TabBar';
 import { useState } from 'react';
 import { Pressable, ScrollView, Text, View } from 'react-native';
 import { useCalls } from '../calls';
@@ -12,7 +13,7 @@ import { formatRange, inWindow, newId, openTopics, personStatus, todayKey, upcom
 import { useStore } from '../store';
 import { learnedTime, talkingPoints } from '../smart';
 import { statusColor, useTheme } from '../theme';
-import { Avatar, Button, Card, Chip, Field, Icon, PointList, SectionTitle, base } from '../ui';
+import { Avatar, Button, Card, Chip, Field, HAIR, Icon, LargeTitle, PointList, SectionTitle, base } from '../ui';
 
 export function HomeScreen(props: { now: Date; onOpenDates: () => void }) {
   const { data, update } = useStore();
@@ -79,20 +80,21 @@ export function HomeScreen(props: { now: Date; onOpenDates: () => void }) {
           : "You're all caught up";
 
   return (
-    <ScrollView contentContainerStyle={{ padding: 20, paddingBottom: 40 }}>
-      <View style={[base.row, { justifyContent: 'space-between', marginBottom: 18 }]}>
-        <View style={[base.row, { gap: 10 }]}>
-          <LogoMark size={34} />
-          <Text style={{ fontSize: 30, fontWeight: '800', color: t.text, letterSpacing: -0.5 }}>Calm Call</Text>
-        </View>
-        <Pressable onPress={() => setSettingsOpen(true)} hitSlop={12} accessibilityLabel="Settings">
-          <Icon name="settings-outline" size={26} color={t.accent} />
-        </Pressable>
-      </View>
+    <ScrollView contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: TAB_BAR_SPACE }}>
+      <LargeTitle
+        left={<LogoMark size={32} />}
+        right={
+          <Pressable onPress={() => setSettingsOpen(true)} hitSlop={12} accessibilityLabel="Settings">
+            <Icon name="settings-outline" size={24} color={t.accent} />
+          </Pressable>
+        }
+      >
+        Calm Call
+      </LargeTitle>
 
       {top && (
-        <Card style={{ paddingVertical: 22 }}>
-          <Text style={{ fontSize: 22, fontWeight: '700', color: t.text }}>{headline}</Text>
+        <Card style={{ paddingVertical: 18 }}>
+          <Text style={{ fontSize: 22, fontWeight: '700', color: t.text, letterSpacing: 0.35 }}>{headline}</Text>
           <Text style={{ fontSize: 14, color: t.muted, marginTop: 6 }}>
             {top.days === null
               ? 'Your first call starts the count.'
@@ -119,17 +121,18 @@ export function HomeScreen(props: { now: Date; onOpenDates: () => void }) {
       )}
 
       <SectionTitle>Your people</SectionTitle>
-      <View style={{ gap: 10 }}>
-        {people.map(({ p, info, days, status, topics }) => (
+      <View style={{ backgroundColor: t.card, borderRadius: 12, overflow: 'hidden' }}>
+        {people.map(({ p, info, days, status, topics }, i) => (
+          <View key={p.id}>
+          {i > 0 ? <View style={{ height: HAIR, backgroundColor: t.line, marginLeft: 16 + 44 + 12 }} /> : null}
           <Pressable
-            key={p.id}
             onPress={() => setOpenPerson(p.id)}
-            style={({ pressed }) => ({ opacity: pressed ? 0.8 : 1 })}
+            style={({ pressed }) => ({ backgroundColor: pressed ? t.fill : 'transparent' })}
           >
-            <Card style={{ flexDirection: 'row', alignItems: 'center', gap: 14, paddingVertical: 14 }}>
-              <Avatar emoji={p.emoji} size={50} />
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 11, paddingHorizontal: 16 }}>
+              <Avatar emoji={p.emoji} size={44} />
               <View style={{ flex: 1 }}>
-                <Text style={{ fontSize: 17, fontWeight: '700', color: t.text }}>{p.name}</Text>
+                <Text style={{ fontSize: 17, fontWeight: '600', color: t.text }}>{p.name}</Text>
                 <Text style={{ fontSize: 13, color: t.muted, marginTop: 2 }}>
                   every {p.everyDays} days
                   {p.window ? ` · free ${formatRange(p.window.start, p.window.end)}` : ''}
@@ -160,10 +163,10 @@ export function HomeScreen(props: { now: Date; onOpenDates: () => void }) {
               </View>
               <View style={{ alignItems: 'flex-end' }}>
                 {days === 0 ? (
-                  <Text style={{ fontSize: 17, fontWeight: '800', color: statusColor(t, status) }}>Today</Text>
+                  <Text style={{ fontSize: 15, fontWeight: '600', color: statusColor(t, status) }}>Today</Text>
                 ) : (
                   <>
-                    <Text style={{ fontSize: 26, fontWeight: '800', color: statusColor(t, status) }}>{days ?? '–'}</Text>
+                    <Text style={{ fontSize: 22, fontWeight: '600', color: statusColor(t, status) }}>{days ?? '–'}</Text>
                     <Text style={{ fontSize: 12, color: t.muted }}>{days === 1 ? 'day' : 'days'}</Text>
                   </>
                 )}
@@ -172,20 +175,22 @@ export function HomeScreen(props: { now: Date; onOpenDates: () => void }) {
                 onPress={() => (p.phone ? startCall(p.id) : setOpenPerson(p.id))}
                 hitSlop={8}
                 accessibilityLabel={callVerb(p)}
-                style={{
-                  width: 46,
-                  height: 46,
-                  borderRadius: 23,
-                  backgroundColor: t.accent,
+                style={({ pressed }) => ({
+                  width: 38,
+                  height: 38,
+                  borderRadius: 19,
+                  backgroundColor: t.accentSoft,
                   alignItems: 'center',
                   justifyContent: 'center',
                   marginLeft: 4,
-                }}
+                  opacity: pressed ? 0.6 : 1,
+                })}
               >
-                <Icon name={p.via === 'whatsapp' ? 'logo-whatsapp' : 'call'} size={21} color={t.onAccent} />
+                <Icon name={p.via === 'whatsapp' ? 'logo-whatsapp' : 'call'} size={18} color={t.accent} />
               </Pressable>
-            </Card>
+            </View>
           </Pressable>
+          </View>
         ))}
       </View>
       <Button icon="checkmark-circle-outline" title="They called me / log a call" kind="secondary" onPress={logIncoming} style={{ marginTop: 12 }} />
@@ -224,7 +229,7 @@ export function HomeScreen(props: { now: Date; onOpenDates: () => void }) {
           soon.map((x, i) => (
             <View
               key={x.item.id}
-              style={[base.row, { paddingVertical: 12, borderTopWidth: i ? 1 : 0, borderTopColor: t.line }]}
+              style={[base.row, { paddingVertical: 12, borderTopWidth: i ? HAIR : 0, borderTopColor: t.line }]}
             >
               <Text style={{ flex: 1, color: t.text, fontSize: 16 }}>{x.item.title}</Text>
               <Text style={{ color: x.inDays <= 3 ? t.warn : t.muted, fontWeight: '600' }}>

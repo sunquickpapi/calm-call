@@ -5,7 +5,7 @@ import { ImportantDate, formatDay, isEstimate, keyToDate, newId, nextOccurrence,
 import type { Suggestion } from '../screens/DatesScreen';
 import { useStore } from '../store';
 import { useTheme } from '../theme';
-import { Button, Card, Chip, Field, Sheet, Stepper, base } from '../ui';
+import { Button, Card, Chip, Field, Sheet, Stepper, base, HAIR } from '../ui';
 
 /** Add or edit an important date. Pass item=null to add (optionally with a suggested title). */
 export function DateSheet(props: {
@@ -97,7 +97,7 @@ export function DateSheet(props: {
             onValueChange={(_e, d) => setDraft({ ...draft, date: todayKey(d) })}
           />
         </View>
-        <View style={{ height: 1, backgroundColor: t.line, marginVertical: 12 }} />
+        <View style={{ height: HAIR, backgroundColor: t.line, marginVertical: 12 }} />
         <View style={[base.row, { justifyContent: 'space-between' }]}>
           <View style={{ flex: 1, paddingRight: 12 }}>
             <Text style={{ color: t.text, fontSize: 16 }}>Repeats every year</Text>
@@ -113,7 +113,7 @@ export function DateSheet(props: {
         </View>
         {draft.yearly ? (
           <>
-            <View style={{ height: 1, backgroundColor: t.line, marginVertical: 12 }} />
+            <View style={{ height: HAIR, backgroundColor: t.line, marginVertical: 12 }} />
             <View style={[base.row, { justifyContent: 'space-between' }]}>
               <View style={{ flex: 1, paddingRight: 12 }}>
                 <Text style={{ color: t.text, fontSize: 16 }}>The year is the real one</Text>
@@ -135,7 +135,7 @@ export function DateSheet(props: {
         ) : null}
         </>
         )}
-        <View style={{ height: 1, backgroundColor: t.line, marginTop: 12 }} />
+        <View style={{ height: HAIR, backgroundColor: t.line, marginTop: 12 }} />
         <Stepper
           label="Heads-up before"
           value={draft.remindDaysBefore === 0 ? 'Only on the day' : `${draft.remindDaysBefore} days before`}

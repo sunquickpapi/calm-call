@@ -4,7 +4,8 @@ import { DateSheet } from '../sheets/DateSheet';
 import { DateRule, ImportantDate, formatDay, isEstimate, upcomingDates, yearsLabel } from '../storage';
 import { useStore } from '../store';
 import { useTheme } from '../theme';
-import { Button, Card, Chevron, Chip, Icon, SectionTitle, base } from '../ui';
+import { TAB_BAR_SPACE } from '../TabBar';
+import { Button, Card, Chevron, Chip, Icon, SectionTitle, base, HAIR, LargeTitle } from '../ui';
 
 export type Suggestion = { title: string; yearly: boolean; personId?: string | null; rule?: DateRule };
 
@@ -32,16 +33,16 @@ export function DatesScreen(props: { now: Date }) {
   const nameOf = (id: string | null) => data.people.find((p) => p.id === id)?.name;
 
   return (
-    <ScrollView contentContainerStyle={{ padding: 20, paddingBottom: 40 }}>
-      <View style={[base.row, { justifyContent: 'space-between', marginBottom: 18 }]}>
-        <Text style={{ fontSize: 30, fontWeight: '800', color: t.text, letterSpacing: -0.5 }}>Dates</Text>
-        <Pressable onPress={() => setEditing({ item: null })} hitSlop={12}>
-          <View style={[base.row, { gap: 2 }]}>
-            <Icon name="add" size={22} color={t.accent} />
-            <Text style={{ fontSize: 17, fontWeight: '600', color: t.accent }}>Add</Text>
-          </View>
-        </Pressable>
-      </View>
+    <ScrollView contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: TAB_BAR_SPACE }}>
+      <LargeTitle
+        right={
+          <Pressable onPress={() => setEditing({ item: null })} hitSlop={12} accessibilityLabel="Add a date">
+            <Icon name="add" size={24} color={t.accent} weight="medium" />
+          </Pressable>
+        }
+      >
+        Dates
+      </LargeTitle>
 
       {upcoming.length === 0 ? (
         <Card>
@@ -67,7 +68,7 @@ export function DatesScreen(props: { now: Date }) {
                     justifyContent: 'center',
                   }}
                 >
-                  <Text style={{ fontSize: 22, fontWeight: '800', color: inDays <= 3 ? '#fff' : t.accent }}>
+                  <Text style={{ fontSize: 22, fontWeight: '700', color: inDays <= 3 ? '#fff' : t.accent }}>
                     {inDays}
                   </Text>
                   <Text style={{ fontSize: 10, fontWeight: '700', color: inDays <= 3 ? '#fff' : t.accent }}>
@@ -115,7 +116,7 @@ export function DatesScreen(props: { now: Date }) {
               <Pressable
                 key={d.id}
                 onPress={() => setEditing({ item: d })}
-                style={{ paddingVertical: 12, borderTopWidth: i ? 1 : 0, borderTopColor: t.line }}
+                style={{ paddingVertical: 12, borderTopWidth: i ? HAIR : 0, borderTopColor: t.line }}
               >
                 <Text style={{ color: t.muted, fontSize: 15 }}>
                   {d.title} · {formatDay(d.date, true)} (tap to update for next year)

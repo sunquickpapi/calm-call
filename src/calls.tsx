@@ -4,6 +4,7 @@ import * as ExpoLinking from 'expo-linking';
 import { contactUrl } from './contact';
 import { useFamily } from './family/family';
 import { AfterCallSheet } from './sheets/AfterCallSheet';
+import { haptic } from './ui';
 import { CallEntry, newId, personLabel, todayKey } from './storage';
 import { useStore } from './store';
 
@@ -73,6 +74,7 @@ export function CallsProvider({ children }: { children: ReactNode }) {
     (personId: string) => {
       const person = data.people.find((p) => p.id === personId);
       if (!person?.phone) return;
+      haptic.call();
       const { id: callId, fresh } = record(personId);
       const date = todayKey();
       pending.current = { callId, personId, date, fresh, leftAt: Date.now() };

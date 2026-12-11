@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Alert, Pressable, Text, View } from 'react-native';
+import { ActionSheetIOS, Alert, Pressable, Text, View } from 'react-native';
 import { useCalls } from '../calls';
 import { effectiveDays } from '../family/effective';
 import { laterDay } from '../family/turns';
@@ -9,7 +9,7 @@ import { Topic, formatDay, isAsk, lastCallKey, newId, openTopics, personStatus, 
 import { learnedTime } from '../smart';
 import { useStore } from '../store';
 import { statusColor, useTheme } from '../theme';
-import { Avatar, Button, Card, Checkbox, Chip, Field, Icon, SectionTitle, Sheet, base } from '../ui';
+import { Avatar, Button, Card, Checkbox, Chip, Field, Icon, SectionTitle, Sheet, base, HAIR, Segmented, haptic } from '../ui';
 import { PersonEditSheet } from './PersonEditSheet';
 
 /** Everything about one person: status, things to tell them, call button. */
@@ -69,29 +69,34 @@ export function PersonSheet(props: { personId: string | null; onClose: () => voi
         ...d,
         topics: d.topics.flatMap((y) => (y.id === x.id ? (fn(y) ? [fn(y) as Topic] : []) : [y])),
       }));
-    Alert.alert(x.text, undefined, [
+    // a native iOS action sheet (slides up from the bottom)
+    const actions: { label: string; run: () => void }[] = [
       {
-        text: 'Edit',
-        onPress: () =>
-          Alert.prompt(
-            'Edit',
-            undefined,
-            (v) => v.trim() && patch((y) => ({ ...y, text: v.trim() })),
-            'plain-text',
-            x.text,
-          ),
+        label: 'Edit',
+        run: () =>
+          Alert.prompt('Edit', undefined, (v) => v.trim() && patch((y) => ({ ...y, text: v.trim() })), 'plain-text', x.text),
       },
       {
-        text: isAsk(x) ? 'Make it news to tell' : 'Make it a question to ask',
-        onPress: () => patch((y) => ({ ...y, kind: isAsk(y) ? 'tell' : 'ask', dueDate: isAsk(y) ? undefined : y.dueDate })),
+        label: isAsk(x) ? 'Make It News to Tell' : 'Make It a Question to Ask',
+        run: () => patch((y) => ({ ...y, kind: isAsk(y) ? 'tell' : 'ask', dueDate: isAsk(y) ? undefined : y.dueDate })),
       },
       {
-        text: x.personId === null ? `Only for ${person.name}` : 'For everyone',
-        onPress: () => patch((y) => ({ ...y, personId: y.personId === null ? person.id : null })),
+        label: x.personId === null ? `Only for ${person.name}` : 'For Everyone',
+        run: () => patch((y) => ({ ...y, personId: y.personId === null ? person.id : null })),
       },
-      { text: 'Delete', style: 'destructive', onPress: () => patch(() => null) },
-      { text: 'Cancel', style: 'cancel' },
-    ]);
+      { label: 'Delete', run: () => patch(() => null) },
+    ];
+    haptic.tap();
+    ActionSheetIOS.showActionSheetWithOptions(
+      {
+        title: x.text,
+        options: [...actions.map((a) => a.label), 'Cancel'],
+        destructiveButtonIndex: actions.length - 1,
+        cancelButtonIndex: actions.length,
+        tintColor: t.accent,
+      },
+      (i) => actions[i]?.run(),
+    );
   };
   const usual = learnedTime(data.calls, person.id);
   const useUsualTime = () =>
@@ -108,7 +113,7 @@ export function PersonSheet(props: { personId: string | null; onClose: () => voi
     <Sheet visible={visible} title={person.name} onClose={props.onClose}>
         <Card style={{ alignItems: 'center', paddingVertical: 22 }}>
           <Avatar emoji={person.emoji} size={64} />
-          <Text style={{ fontSize: 56, fontWeight: '800', color: statusColor(t, status) }}>{days ?? '–'}</Text>
+          <Text style={{ fontSize: 56, fontWeight: '700', color: statusColor(t, status) }}>{days ?? '–'}</Text>
           <Text style={{ fontSize: 16, color: t.text, fontWeight: '600' }}>
             {days === null ? 'No calls logged yet' : days === 0 ? 'Called today' : `day${days > 1 ? 's' : ''} since your last call`}
           </Text>
@@ -154,7 +159,7 @@ export function PersonSheet(props: { personId: string | null; onClose: () => voi
           {soonDates.map((d, i) => (
             <View
               key={d.item.id}
-              style={{ flexDirection: 'row', gap: 10, paddingVertical: 12, borderTopWidth: followUps.length + toTell.length + i ? 1 : 0, borderTopColor: t.line }}
+              style={{ flexDirection: 'row', gap: 10, paddingVertical: 12, borderTopWidth: followUps.length + toTell.length + i ? HAIR : 0, borderTopColor: t.line }}
             >
               <Icon name="gift-outline" size={20} color={t.accent} />
               <Text style={{ flex: 1, color: t.text, fontSize: 16 }}>
@@ -168,10 +173,11 @@ export function PersonSheet(props: { personId: string | null; onClose: () => voi
           <Text style={{ color: t.muted, fontSize: 12, marginTop: 6 }}>Tick when you've mentioned it. Press and hold to edit, move or delete.</Text>
         ) : null}
         <View style={{ marginTop: 12 }}>
-          <View style={[base.wrap, { marginBottom: 2 }]}>
-            <Chip label="Tell them" selected={kind === 'tell'} onPress={() => setKindPick('tell')} />
-            <Chip label="Ask them" selected={kind === 'ask'} onPress={() => setKindPick('ask')} />
-          </View>
+          <Segmented
+            values={['Tell them', 'Ask them']}
+            selected={kind === 'ask' ? 1 : 0}
+            onChange={(i) => setKindPick(i === 1 ? 'ask' : 'tell')}
+          />
           <Field
             value={text}
             onChangeText={setText}
@@ -241,7 +247,7 @@ export function PersonSheet(props: { personId: string | null; onClose: () => voi
               {(allNotes ? pastNotes : pastNotes.slice(0, 3)).map((c, i) => (
                 <View
                   key={c.id}
-                  style={{ paddingVertical: 10, borderTopWidth: i ? 1 : 0, borderTopColor: t.line }}
+                  style={{ paddingVertical: 10, borderTopWidth: i ? HAIR : 0, borderTopColor: t.line }}
                 >
                   <Text style={{ color: t.muted, fontSize: 13 }}>{formatDay(c.date)}</Text>
                   <Text style={{ color: t.text, fontSize: 15, marginTop: 2 }}>{c.note}</Text>

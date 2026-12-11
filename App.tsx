@@ -13,7 +13,8 @@ import { HistoryScreen } from './src/screens/HistoryScreen';
 import { HomeScreen } from './src/screens/HomeScreen';
 import { StoreProvider, useStore } from './src/store';
 import { useTheme } from './src/theme';
-import { Icon, IconName } from './src/ui';
+import { IconName } from './src/ui';
+import { GlassTabBar } from './src/TabBar';
 
 /** Replay the intro only after being away this long (1 hour). */
 const INTRO_AFTER_AWAY_MS = 60 * 60 * 1000;
@@ -86,34 +87,7 @@ function Main(props: { tab: Tab; setTab: (t: Tab) => void; now: Date }) {
         {tab === 'dates' && <DatesScreen now={now} />}
       </SafeAreaView>
 
-      <View
-        style={{
-          flexDirection: 'row',
-          borderTopWidth: 1,
-          borderTopColor: t.line,
-          backgroundColor: t.card,
-          paddingBottom: Math.max(insets.bottom, 8),
-          paddingTop: 8,
-        }}
-      >
-        {TABS.map((x) => {
-          const active = x.key === tab;
-          return (
-            <Pressable
-              key={x.key}
-              onPress={() => setTab(x.key)}
-              style={{ flex: 1, alignItems: 'center', paddingVertical: 4 }}
-              accessibilityRole="tab"
-              accessibilityState={{ selected: active }}
-            >
-              <Icon name={active ? x.iconActive : x.icon} size={24} color={active ? t.accent : t.muted} />
-              <Text style={{ fontSize: 12, marginTop: 2, fontWeight: '600', color: active ? t.accent : t.muted }}>
-                {x.label}
-              </Text>
-            </Pressable>
-          );
-        })}
-      </View>
+      <GlassTabBar tabs={TABS} active={tab} onChange={setTab} />
     </View>
   );
 }

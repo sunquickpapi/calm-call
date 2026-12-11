@@ -5,7 +5,7 @@ import { Person, formatMinutes, newId } from '../storage';
 import { useStore } from '../store';
 import { useFamily } from '../family/family';
 import { useTheme } from '../theme';
-import { Avatar, Button, Card, Chip, Field, SectionTitle, Sheet, Stepper, base } from '../ui';
+import { Avatar, Button, Card, Chip, Field, SectionTitle, Sheet, Stepper, base, HAIR, Segmented } from '../ui';
 
 const EMOJIS = [
   '👩', '👨', '👵', '👴', '🧕', '🧔', '👳‍♂️', '👩‍🦳',
@@ -103,10 +103,12 @@ export function PersonEditSheet(props: { visible: boolean; person: Person | null
       />
 
       <Text style={{ color: t.muted, fontSize: 13, marginBottom: 8 }}>How do you usually reach them?</Text>
-      <View style={[base.wrap, { marginBottom: 6 }]}>
-        <Chip label="Phone call" selected={draft.via !== 'whatsapp'} onPress={() => setDraft({ ...draft, via: 'phone' })} />
-        <Chip label="WhatsApp" selected={draft.via === 'whatsapp'} onPress={() => setDraft({ ...draft, via: 'whatsapp' })} />
-      </View>
+      <Segmented
+        values={['Phone Call', 'WhatsApp']}
+        selected={draft.via === 'whatsapp' ? 1 : 0}
+        onChange={(i) => setDraft({ ...draft, via: i === 1 ? 'whatsapp' : 'phone' })}
+        style={{ marginBottom: 6 }}
+      />
       {draft.via === 'whatsapp' ? (
         <Text style={{ color: t.muted, fontSize: 12, marginBottom: 14, lineHeight: 17 }}>
           The call button will open your WhatsApp chat with them. Tap the phone or video icon there to call.
@@ -202,7 +204,7 @@ export function PersonEditSheet(props: { visible: boolean; person: Person | null
         </View>
         {draft.window ? (
           <>
-            <View style={{ height: 1, backgroundColor: t.line, marginVertical: 4 }} />
+            <View style={{ height: HAIR, backgroundColor: t.line, marginVertical: 4 }} />
             <Stepper
               label="From"
               value={formatMinutes(draft.window.start)}

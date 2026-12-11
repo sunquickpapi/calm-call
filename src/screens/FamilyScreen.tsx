@@ -1,3 +1,4 @@
+import { TAB_BAR_SPACE } from '../TabBar';
 import { useState } from 'react';
 import { ActivityIndicator, Alert, Pressable, RefreshControl, ScrollView, Share, Text, View } from 'react-native';
 import { useFamily } from '../family/family';
@@ -13,13 +14,13 @@ export function FamilyScreen(props: { now: Date }) {
 
   return (
     <ScrollView
-      contentContainerStyle={{ padding: 20, paddingBottom: 40 }}
+      contentContainerStyle={{ padding: 20, paddingBottom: TAB_BAR_SPACE }}
       keyboardShouldPersistTaps="handled"
       refreshControl={
         family.circle ? <RefreshControl refreshing={false} onRefresh={family.refresh} tintColor={t.accent} /> : undefined
       }
     >
-      <Text style={{ fontSize: 30, fontWeight: '800', color: t.text, letterSpacing: -0.5, marginBottom: 18 }}>
+      <Text style={{ fontSize: 30, fontWeight: '700', color: t.text, letterSpacing: -0.5, marginBottom: 18 }}>
         Family
       </Text>
       {!family.configured ? (
@@ -193,7 +194,7 @@ function CircleView(props: { now: Date }) {
     <>
       {/* Header */}
       <Card>
-        <Text style={{ color: t.text, fontSize: 20, fontWeight: '800' }}>{circle.name}</Text>
+        <Text style={{ color: t.text, fontSize: 20, fontWeight: '700' }}>{circle.name}</Text>
         <View style={[base.wrap, { marginTop: 10 }]}>
           {family.members.map((m) => (
             <Chip key={m.user_id} label={family.nameOf(m.user_id)} selected={m.user_id === family.me} onPress={() => {}} />
@@ -215,7 +216,7 @@ function CircleView(props: { now: Date }) {
         >
           <View>
             <Text style={{ color: t.muted, fontSize: 12 }}>Invite code</Text>
-            <Text style={{ color: t.accent, fontSize: 24, fontWeight: '800', letterSpacing: 4 }}>{circle.code}</Text>
+            <Text style={{ color: t.accent, fontSize: 24, fontWeight: '700', letterSpacing: 4 }}>{circle.code}</Text>
           </View>
           <View style={[base.row, { gap: 6 }]}>
             <Icon name="share-outline" size={20} color={t.accent} />
@@ -252,7 +253,7 @@ function CircleView(props: { now: Date }) {
                     </Text>
                   </View>
                   <View style={{ alignItems: 'flex-end' }}>
-                    <Text style={{ fontSize: 24, fontWeight: '800', color: statusColor(t, status) }}>{days ?? '–'}</Text>
+                    <Text style={{ fontSize: 24, fontWeight: '700', color: statusColor(t, status) }}>{days ?? '–'}</Text>
                     <Text style={{ fontSize: 12, color: t.muted }}>days</Text>
                   </View>
                 </View>

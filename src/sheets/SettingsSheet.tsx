@@ -6,7 +6,7 @@ import { PendingReminder, listPending, rescheduleAll, sendTestReminder } from '.
 import { Person, formatDay, todayKey } from '../storage';
 import { useStore } from '../store';
 import { useTheme } from '../theme';
-import { Avatar, Button, Card, Chevron, Chip, SectionTitle, Sheet, Stepper } from '../ui';
+import { Avatar, Button, Card, Chevron, Chip, SectionTitle, Sheet, Stepper, HAIR } from '../ui';
 import { PersonEditSheet } from './PersonEditSheet';
 
 export function SettingsSheet(props: { visible: boolean; onClose: () => void }) {
@@ -95,7 +95,7 @@ export function SettingsSheet(props: { visible: boolean; onClose: () => void }) 
                 flexDirection: 'row',
                 alignItems: 'center',
                 paddingVertical: 12,
-                borderTopWidth: i ? 1 : 0,
+                borderTopWidth: i ? HAIR : 0,
                 borderTopColor: t.line,
                 gap: 12,
               }}
@@ -131,7 +131,7 @@ export function SettingsSheet(props: { visible: boolean; onClose: () => void }) 
           </View>
           {remindersOn ? (
             <>
-              <View style={{ height: 1, backgroundColor: t.line, marginVertical: 4 }} />
+              <View style={{ height: HAIR, backgroundColor: t.line, marginVertical: 4 }} />
               <Stepper label="Evening reminder time" value={timeLabel} onMinus={() => bump(-30)} onPlus={() => bump(30)} />
             </>
           ) : null}
@@ -157,7 +157,7 @@ export function SettingsSheet(props: { visible: boolean; onClose: () => void }) 
             </Text>
           ) : (
             (showAll ? pending : pending.slice(0, 5)).map((r, i) => (
-              <View key={r.id} style={{ paddingVertical: 10, borderTopWidth: i ? 1 : 0, borderTopColor: t.line }}>
+              <View key={r.id} style={{ paddingVertical: 10, borderTopWidth: i ? HAIR : 0, borderTopColor: t.line }}>
                 <Text style={{ color: t.muted, fontSize: 12, fontWeight: '600' }}>{fmtWhen(r.at)}</Text>
                 <Text style={{ color: t.text, fontSize: 15, fontWeight: '600', marginTop: 2 }} numberOfLines={1}>
                   {r.title}

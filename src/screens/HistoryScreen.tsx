@@ -6,7 +6,8 @@ import { CallEntry, formatDay, personLabel, todayKey } from '../storage';
 import { useStore } from '../store';
 import { useFamily } from '../family/family';
 import { useTheme } from '../theme';
-import { Avatar, Card, Icon, SectionTitle, base } from '../ui';
+import { TAB_BAR_SPACE } from '../TabBar';
+import { Avatar, Card, Icon, SectionTitle, base, HAIR, LargeTitle } from '../ui';
 
 const WEEKDAYS = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
 
@@ -51,20 +52,18 @@ export function HistoryScreen(props: { now: Date }) {
   const list = selected ? all : all.slice(0, shown);
 
   return (
-    <ScrollView contentContainerStyle={{ padding: 20, paddingBottom: 40 }}>
-      <Text style={{ fontSize: 30, fontWeight: '800', color: t.text, letterSpacing: -0.5, marginBottom: 18 }}>
-        History
-      </Text>
+    <ScrollView contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: TAB_BAR_SPACE }}>
+      <LargeTitle>History</LargeTitle>
 
       <View style={{ flexDirection: 'row', gap: 10 }}>
         <Card style={{ flex: 1, alignItems: 'center' }}>
-          <Text style={{ fontSize: 34, fontWeight: '800', color: streak > 0 ? t.warn : t.muted }}>🔥 {streak}</Text>
+          <Text style={{ fontSize: 34, fontWeight: '700', color: streak > 0 ? t.warn : t.muted }}>🔥 {streak}</Text>
           <Text style={{ color: t.muted, fontSize: 13, marginTop: 4, textAlign: 'center' }}>
             week streak{'\n'}(best: {best})
           </Text>
         </Card>
         <Card style={{ flex: 1, alignItems: 'center' }}>
-          <Text style={{ fontSize: 34, fontWeight: '800', color: t.accent }}>{inMonth.length}</Text>
+          <Text style={{ fontSize: 34, fontWeight: '700', color: t.accent }}>{inMonth.length}</Text>
           <Text style={{ color: t.muted, fontSize: 13, marginTop: 4, textAlign: 'center' }}>
             calls in{'\n'}
             {new Date(month.y, month.m, 1).toLocaleDateString(undefined, { month: 'long' })}
@@ -146,7 +145,7 @@ export function HistoryScreen(props: { now: Date }) {
               return (
                 <View
                   key={p.id}
-                  style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 12, borderTopWidth: i ? 1 : 0, borderTopColor: t.line }}
+                  style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 12, borderTopWidth: i ? HAIR : 0, borderTopColor: t.line }}
                 >
                   <Avatar emoji={p.emoji} size={36} />
                   <View style={{ flex: 1 }}>
@@ -182,7 +181,7 @@ export function HistoryScreen(props: { now: Date }) {
               key={c.id}
               onPress={() => setEditingCall(c)}
               onLongPress={() => remove(c)}
-              style={{ paddingVertical: 12, borderTopWidth: i ? 1 : 0, borderTopColor: t.line }}
+              style={{ paddingVertical: 12, borderTopWidth: i ? HAIR : 0, borderTopColor: t.line }}
             >
               <View style={[base.row, { justifyContent: 'space-between' }]}>
                 <View style={[base.row, { gap: 10 }]}>
