@@ -6,6 +6,7 @@ import { SafeAreaProvider, SafeAreaView, useSafeAreaInsets } from 'react-native-
 import { CallsProvider } from './src/calls';
 import { Intro } from './src/Intro';
 import { FamilyProvider } from './src/family/family';
+import { FAMILY_CIRCLE } from './src/features';
 import { DatesScreen } from './src/screens/DatesScreen';
 import { FamilyScreen } from './src/screens/FamilyScreen';
 import { HistoryScreen } from './src/screens/HistoryScreen';
@@ -23,7 +24,7 @@ const TABS: { key: Tab; label: string; icon: IconName; iconActive: IconName }[] 
   { key: 'family', label: 'Family', icon: 'people-outline', iconActive: 'people' },
   { key: 'history', label: 'History', icon: 'calendar-outline', iconActive: 'calendar' },
   { key: 'dates', label: 'Dates', icon: 'gift-outline', iconActive: 'gift' },
-];
+].filter((x) => FAMILY_CIRCLE || x.key !== 'family') as { key: Tab; label: string; icon: IconName; iconActive: IconName }[];
 
 export default function App() {
   return (
@@ -80,7 +81,7 @@ function Main(props: { tab: Tab; setTab: (t: Tab) => void; now: Date }) {
       <StatusBar style={t.dark ? 'light' : 'dark'} />
       <SafeAreaView style={{ flex: 1 }} edges={['top', 'left', 'right']}>
         {tab === 'home' && <HomeScreen now={now} onOpenDates={() => setTab('dates')} />}
-        {tab === 'family' && <FamilyScreen now={now} />}
+        {FAMILY_CIRCLE && tab === 'family' && <FamilyScreen now={now} />}
         {tab === 'history' && <HistoryScreen now={now} />}
         {tab === 'dates' && <DatesScreen now={now} />}
       </SafeAreaView>

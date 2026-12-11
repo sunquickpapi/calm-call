@@ -30,11 +30,6 @@
   </tr>
   <tr>
     <td align="center" width="33%">
-      <img src="docs/screen-family.png" width="240" alt="Family Circle" /><br/>
-      <b>Call your parents together</b><br/>
-      <sub>Siblings share one call log and take turns. You choose who's shared, numbers never leave your phone.</sub>
-    </td>
-    <td align="center" width="33%">
       <img src="docs/screen-dates.png" width="240" alt="Dates screen" /><br/>
       <b>Never miss the big days</b><br/>
       <sub>Birthdays, anniversaries, Hari Raya, Mother's and Father's Day, with a countdown.</sub>
@@ -68,7 +63,8 @@ built around how families in Malaysia actually talk (Malay–English notes, Magh
 - **Avoid Maghrib:** reminders that land during Maghrib move to just after it (prayer times calculated on-device, matched to JAKIM).
 - **Reminders that say why:** *"Ask: how the clinic visit went"* or *"Longer than usual. You normally call every 5 days."*
 
-**Family Circle** (Supabase)
+**Family Circle** (Supabase, *paused for now*)
+- Switched off in this version with one setting in `src/features.ts`; the code and database rules are still in the repo.
 - Siblings join one circle with an invite code and share a call log, so a call by anyone counts.
 - **Whose turn:** the sibling who has gone longest without calling is reminded first; the others get a backup nudge a few days later.
 - Shared news board, and you choose exactly which people are shared.
@@ -137,18 +133,20 @@ npm run publish   # EAS Update, channel "main"
 | Path | What's there |
 | --- | --- |
 | `App.tsx` | App shell, tabs, opening animation |
-| `src/screens/` | Home, Family, History, Dates |
+| `src/screens/` | Home, History, Dates (Family is paused) |
 | `src/sheets/` | Person page, after-call, edit person, dates, settings |
 | `src/storage.ts` | Data model, saving, date maths |
 | `src/plan.ts` · `src/reminders.ts` | Reminder planning (pure) and scheduling |
 | `src/smart.ts` | Talking points, learned best time, reminder reasons |
 | `src/ai.ts` · `src/aiParse.ts` | AI helper client and output checks |
 | `src/prayer.ts` | Maghrib times per city |
-| `src/family/` | Family Circle sync, whose-turn logic |
+| `src/family/` | Family Circle sync, whose-turn logic (paused) |
+| `src/features.ts` | Switches to turn features on or off |
 | `src/Intro.tsx` · `src/logo.tsx` | Opening animation and logo |
 | `supabase/` | Database schema + RLS, Edge Function |
 
 ## Roadmap
+- Bring back the Family Circle (`FAMILY_CIRCLE = true` in `src/features.ts`)
 - Home-screen widget and push notifications (needs an Apple Developer account)
 - A "Rindu" button so parents can nudge their children
 - On-device AI with Apple's Foundation Models

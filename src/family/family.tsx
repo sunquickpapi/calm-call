@@ -8,6 +8,7 @@ import { AppState } from 'react-native';
 import { setFamilyInfo } from '../reminders';
 import { newId, Person } from '../storage';
 import { useStore } from '../store';
+import { FAMILY_CIRCLE } from '../features';
 import { ensureSignedIn, familyConfigured, supabase } from './supabase';
 import { CircleCall, CirclePerson, familyInfo, Member, PersonFamilyInfo } from './turns';
 
@@ -55,7 +56,8 @@ const CALL_HISTORY_DAYS = 180;
 
 export function FamilyProvider({ children }: { children: ReactNode }) {
   const { data, update, loaded } = useStore();
-  const circleId = data.family?.circleId ?? null;
+  // While the Family Circle is switched off, act as if you're in no circle: nothing syncs
+  const circleId = FAMILY_CIRCLE ? data.family?.circleId ?? null : null;
 
   const [status, setStatus] = useState<Family['status']>(familyConfigured ? 'loading' : 'off');
   const [error, setError] = useState<string | null>(null);
