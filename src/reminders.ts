@@ -80,7 +80,7 @@ async function cancelEverything(): Promise<void> {
 
 export type PendingReminder = { id: string; title: string; body: string; at: Date | null };
 
-/** What this copy of the app has queued with iOS, soonest first (for Settings). */
+/** What this copy of the app has queued with iOS, soonest first (for Profile → Coming up). */
 export async function listPending(): Promise<PendingReminder[]> {
   await running.catch(() => {});
   const all = await Notifications.getAllScheduledNotificationsAsync();

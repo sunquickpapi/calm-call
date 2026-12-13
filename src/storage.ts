@@ -62,6 +62,9 @@ export type Settings = {
   city: string;
   /** When a backup was last exported (YYYY-MM-DD). */
   lastBackup?: string;
+  /** Your own name and picture (emoji or initials), shown on the Profile tab. */
+  myName?: string;
+  myEmoji?: string;
 };
 
 export type AppData = {

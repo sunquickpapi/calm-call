@@ -7,7 +7,7 @@ import { useFamily } from '../family/family';
 import { useTheme } from '../theme';
 import { Avatar, Button, Card, Chip, Field, SectionTitle, Sheet, Stepper, base, HAIR, Segmented } from '../ui';
 
-const EMOJIS = [
+export const EMOJIS = [
   '👩', '👨', '👵', '👴', '🧕', '🧔', '👳‍♂️', '👩‍🦳',
   '👧', '👦', '👶', '🧑', '👩‍🎓', '👨‍💼', '👩‍🍳', '👨‍🌾',
   '💛', '❤️', '🌸', '🌙', '⭐', '🏠', '☕', '🐱',

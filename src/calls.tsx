@@ -83,7 +83,7 @@ export function CallsProvider({ children }: { children: ReactNode }) {
         if (fresh) unlog(callId, personId, date);
         Alert.alert(
           person.via === 'whatsapp' ? "Couldn't open WhatsApp" : "Couldn't open the dialer",
-          'Check the phone number in Settings.',
+          'Check the phone number in Profile → People.',
         );
       });
     },

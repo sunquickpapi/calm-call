@@ -3,7 +3,7 @@
  * SF Symbols, grouped "inset" sections, system text sizes (17 pt body, 13 pt footnotes),
  * hairline separators, native page sheets, segmented controls and light haptics.
  */
-import { ComponentProps, ComponentType, ReactNode } from 'react';
+import { Children, ComponentProps, ComponentType, Fragment, ReactNode } from 'react';
 import {
   KeyboardAvoidingView,
   Modal,
@@ -19,6 +19,7 @@ import {
 } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import SegmentedControl from '@react-native-segmented-control/segmented-control';
+import Svg, { Circle } from 'react-native-svg';
 import * as Haptics from 'expo-haptics';
 import { SymbolView, SFSymbol } from 'expo-symbols';
 import { useTheme } from './theme';
@@ -60,6 +61,17 @@ const SF: Partial<Record<IconName, SFSymbol>> = {
   'notifications-outline': 'bell',
   people: 'person.2.fill',
   'people-outline': 'person.2',
+  'person-circle': 'person.crop.circle.fill',
+  'person-circle-outline': 'person.crop.circle',
+  notifications: 'bell.fill',
+  moon: 'moon.fill',
+  location: 'location.fill',
+  'paper-plane': 'paperplane.fill',
+  list: 'list.bullet',
+  'cloud-upload': 'icloud.and.arrow.up.fill',
+  'cloud-download': 'icloud.and.arrow.down.fill',
+  'information-circle': 'info.circle.fill',
+  'add-circle': 'plus.circle.fill',
   'person-add-outline': 'person.badge.plus',
   'refresh-outline': 'arrow.clockwise',
   repeat: 'repeat',
@@ -481,6 +493,101 @@ export function Sheet(props: {
   );
 }
 
+/** A rounded square with a white symbol in it, like the icons down the side of iOS Settings. */
+export function IconTile(props: { name: IconName; color: string; size?: number }) {
+  const size = props.size ?? 29;
+  return (
+    <View
+      style={{
+        width: size,
+        height: size,
+        borderRadius: size * 0.24,
+        backgroundColor: props.color,
+        alignItems: 'center',
+        justifyContent: 'center',
+      }}
+    >
+      <Icon name={props.name} size={size * 0.6} color="#FFFFFF" weight="medium" />
+    </View>
+  );
+}
+
+/**
+ * An inset grouped list. Puts a hairline between rows, starting where the row text starts
+ * (inset = 16 + tile 29 + gap 12 = 57 when the rows have icons).
+ */
+export function Group(props: { children: ReactNode; inset?: number }) {
+  const t = useTheme();
+  const rows = Children.toArray(props.children).filter(Boolean);
+  return (
+    <View style={{ backgroundColor: t.card, borderRadius: 12, overflow: 'hidden' }}>
+      {rows.map((row, i) => (
+        <Fragment key={i}>
+          {i > 0 ? <View style={{ height: HAIR, backgroundColor: t.line, marginLeft: props.inset ?? 57 }} /> : null}
+          {row}
+        </Fragment>
+      ))}
+    </View>
+  );
+}
+
+/**
+ * One row of a grouped list: [tile] Title / subtitle ... value  >
+ * Pass `right` for a switch or picker, `onPress` for a tappable row (shows a chevron unless `chevron={false}`).
+ */
+export function Row(props: {
+  title: string;
+  sub?: string;
+  icon?: IconName;
+  tint?: string;
+  left?: ReactNode;
+  value?: string;
+  right?: ReactNode;
+  onPress?: () => void;
+  chevron?: boolean;
+  /** Blue-style action text (uses the app tint), like "Add someone". */
+  action?: boolean;
+  destructive?: boolean;
+}) {
+  const t = useTheme();
+  const titleColor = props.destructive ? t.bad : props.action ? t.accent : t.text;
+  const body = (
+    <View style={{ flexDirection: 'row', alignItems: 'center', minHeight: 44, paddingVertical: 8, paddingHorizontal: 16, gap: 12 }}>
+      {props.left ?? (props.icon ? <IconTile name={props.icon} color={props.tint ?? t.accent} /> : null)}
+      <View style={{ flex: 1 }}>
+        <Text style={{ fontSize: 17, color: titleColor }} numberOfLines={1}>
+          {props.title}
+        </Text>
+        {props.sub ? (
+          <Text style={{ fontSize: 13, color: t.muted, marginTop: 1 }} numberOfLines={2}>
+            {props.sub}
+          </Text>
+        ) : null}
+      </View>
+      {props.value ? (
+        <Text style={{ fontSize: 17, color: t.muted, maxWidth: '45%' }} numberOfLines={1}>
+          {props.value}
+        </Text>
+      ) : null}
+      {props.right}
+      {props.onPress && props.chevron !== false && !props.action && !props.destructive ? <Chevron /> : null}
+    </View>
+  );
+  if (!props.onPress) return body;
+  return (
+    <Pressable
+      onPress={() => {
+        haptic.tap();
+        props.onPress?.();
+      }}
+      style={({ pressed }) => ({ backgroundColor: pressed ? t.fill : 'transparent' })}
+      accessibilityRole="button"
+    >
+      {body}
+    </Pressable>
+  );
+}
+
 export const base = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center' },
   wrap: { flexDirection: 'row', flexWrap: 'wrap' },
@@ -500,6 +607,40 @@ export function PointList(props: { points: { icon: IconName; text: string }[]; c
           </Text>
         </View>
       ))}
+    </View>
+  );
+}
+
+/**
+ * A person's picture inside a progress ring (like Activity rings): the ring fills as the
+ * days since the last call approach their "every N days", and turns orange when it's time.
+ */
+export function RingAvatar(props: { emoji: string; progress: number | null; due: boolean; size?: number }) {
+  const t = useTheme();
+  const size = props.size ?? 48;
+  const stroke = 3;
+  const r = (size - stroke) / 2;
+  const c = 2 * Math.PI * r;
+  const p = props.progress === null ? 0 : Math.max(0, Math.min(1, props.progress));
+  return (
+    <View style={{ width: size, height: size, alignItems: 'center', justifyContent: 'center' }}>
+      <Svg width={size} height={size} style={StyleSheet.absoluteFill}>
+        <Circle cx={size / 2} cy={size / 2} r={r} stroke={t.fill} strokeWidth={stroke} fill="none" />
+        {p > 0 ? (
+          <Circle
+            cx={size / 2}
+            cy={size / 2}
+            r={r}
+            stroke={props.due ? t.warn : t.accent}
+            strokeWidth={stroke}
+            fill="none"
+            strokeLinecap="round"
+            strokeDasharray={`${c * p} ${c}`}
+            transform={`rotate(-90 ${size / 2} ${size / 2})`}
+          />
+        ) : null}
+      </Svg>
+      <Avatar emoji={props.emoji} size={size - 10} />
     </View>
   );
 }

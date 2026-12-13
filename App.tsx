@@ -11,6 +11,7 @@ import { DatesScreen } from './src/screens/DatesScreen';
 import { FamilyScreen } from './src/screens/FamilyScreen';
 import { HistoryScreen } from './src/screens/HistoryScreen';
 import { HomeScreen } from './src/screens/HomeScreen';
+import { ProfileScreen } from './src/screens/ProfileScreen';
 import { StoreProvider, useStore } from './src/store';
 import { useTheme } from './src/theme';
 import { IconName } from './src/ui';
@@ -19,12 +20,13 @@ import { GlassTabBar } from './src/TabBar';
 /** Replay the intro only after being away this long (1 hour). */
 const INTRO_AFTER_AWAY_MS = 60 * 60 * 1000;
 
-type Tab = 'home' | 'family' | 'history' | 'dates';
+type Tab = 'home' | 'family' | 'history' | 'dates' | 'profile';
 const TABS: { key: Tab; label: string; icon: IconName; iconActive: IconName }[] = [
   { key: 'home', label: 'Home', icon: 'home-outline', iconActive: 'home' },
   { key: 'family', label: 'Family', icon: 'people-outline', iconActive: 'people' },
   { key: 'history', label: 'History', icon: 'calendar-outline', iconActive: 'calendar' },
   { key: 'dates', label: 'Dates', icon: 'gift-outline', iconActive: 'gift' },
+  { key: 'profile', label: 'Profile', icon: 'person-circle-outline', iconActive: 'person-circle' },
 ].filter((x) => FAMILY_CIRCLE || x.key !== 'family') as { key: Tab; label: string; icon: IconName; iconActive: IconName }[];
 
 export default function App() {
@@ -85,6 +87,7 @@ function Main(props: { tab: Tab; setTab: (t: Tab) => void; now: Date }) {
         {FAMILY_CIRCLE && tab === 'family' && <FamilyScreen now={now} />}
         {tab === 'history' && <HistoryScreen now={now} />}
         {tab === 'dates' && <DatesScreen now={now} />}
+        {tab === 'profile' && <ProfileScreen now={now} />}
       </SafeAreaView>
 
       <GlassTabBar tabs={TABS} active={tab} onChange={setTab} />
