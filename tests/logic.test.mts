@@ -159,4 +159,42 @@ assert.equal(st.yearsLabel({ ...bday, date: '2026-12-01' }, '2026-12-01'), null)
 const agePlan = planReminders({ ...DEFAULT_DATA, dates: [bday] }, new Date(2026, 10, 20));
 assert.ok(agePlan.some((r: any) => r.title === "🎉 Today: Mak's birthday (turns 60)"), agePlan.map((r: any) => r.title).join(' | '));
 console.log('ages: ok');
+
+// ---- "Remind me in 1 hour" ----
+{
+  const t0 = new Date(2026, 11, 14, 21, 0);
+  const people = [{ id: 'mum', name: 'Mum', phone: '1', everyDays: 5, emoji: '👩' }];
+  const calls = [{ id: 'c', date: '2026-12-01', personId: 'mum' }];
+  const at = t0.getTime() + 3600000;
+  const snoozed = { ...DEFAULT_DATA, people, calls, settings: { ...DEFAULT_DATA.settings, avoidMaghrib: false, snoozes: [{ personId: 'mum', at }] } };
+  const sp = planReminders(snoozed, t0);
+  const z = sp.find((r: any) => r.at.getTime() === at);
+  assert.ok(z && z.kind === 'nudge:mum', 'snooze reminder missing');
+  assert.ok(z.title.includes('13 days'), z.title);
+  // called since → the snooze goes quiet
+  const calledToday = { ...snoozed, calls: [...calls, { id: 'd', date: '2026-12-14', personId: 'mum' }] };
+  assert.ok(!planReminders(calledToday, t0).some((r: any) => r.at.getTime() === at));
+  // an old snooze is ignored
+  assert.ok(!planReminders(snoozed, new Date(at + 1)).some((r: any) => r.at.getTime() === at));
+  console.log('snooze: ok');
+}
+
+// ---- Shortcuts app links ----
+{
+  const L = await import(P + 'src/links.ts');
+  assert.deepEqual(L.parseAppLink('calmcall://call?who=Mum'), { action: 'call', who: 'Mum', id: null });
+  assert.deepEqual(L.parseAppLink('calmcall:///log?who=Mak%20Su'), { action: 'log', who: 'Mak Su', id: null });
+  assert.deepEqual(L.parseAppLink('calmcall://log?who=Mak+Su'), { action: 'log', who: 'Mak Su', id: null });
+  assert.deepEqual(L.parseAppLink('exp://192.168.1.2:8081/--/call?who=Dad'), { action: 'call', who: 'Dad', id: null });
+  assert.deepEqual(L.parseAppLink('calmcall://incoming'), { action: 'incoming', who: null, id: null });
+  assert.equal(L.parseAppLink('calmcall://call?id=abc')?.id, 'abc');
+  assert.equal(L.parseAppLink('calmcall://settings'), null);
+  assert.equal(L.parseAppLink('hello'), null);
+  const ppl = [{ id: '1', name: 'Mum ' }, { id: '2', name: 'Dad' }];
+  assert.equal(L.findLinkPerson(ppl, { action: 'call', who: 'mum', id: null })?.id, '1');
+  assert.equal(L.findLinkPerson(ppl, { action: 'call', who: null, id: '2' })?.id, '2');
+  assert.equal(L.findLinkPerson(ppl, { action: 'call', who: 'Abah', id: null }), null);
+  assert.equal(L.appLink('call', ' Mak Su '), 'calmcall://call?who=Mak%20Su');
+  console.log('links: ok');
+}
 console.log('ALL OK');

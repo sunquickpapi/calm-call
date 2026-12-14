@@ -8,7 +8,8 @@
     "userInterfaceStyle": "automatic",
     "ios": {
       "supportsTablet": false,
-      "bundleIdentifier": "com.fvlnzm.calmcall"
+      "bundleIdentifier": "com.fvlnzm.calmcall",
+      "buildNumber": "2"
     },
     "android": {
       "adaptiveIcon": {
@@ -24,6 +25,7 @@
     },
     "plugins": [
       "./plugins/withoutPushEntitlement",
+      "./plugins/withCalmCallIntents",
       "expo-notifications",
       "expo-sharing",
       "expo-status-bar"

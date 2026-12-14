@@ -1,6 +1,7 @@
 import { createContext, ReactNode, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { Alert, AppState, Linking } from 'react-native';
 import * as ExpoLinking from 'expo-linking';
+import { findLinkPerson, parseAppLink } from './links';
 import { contactUrl } from './contact';
 import { useFamily } from './family/family';
 import { AfterCallSheet } from './sheets/AfterCallSheet';
@@ -106,23 +107,31 @@ export function CallsProvider({ children }: { children: ReactNode }) {
     ]);
   }, [data.people, logCall]);
 
-  // ---- Links from Siri / Shortcuts: .../log?who=Mak or .../call?who=Mak ----
-  const latest = useRef({ people: data.people, startCall, logCall });
-  latest.current = { people: data.people, startCall, logCall };
+  // ---- Links from the Shortcuts app ("Open URLs"): calmcall://call?who=Mum, calmcall://log?who=Dad, calmcall://incoming ----
+  const latest = useRef({ people: data.people, startCall, logCall, logIncoming });
+  latest.current = { people: data.people, startCall, logCall, logIncoming };
 
   useEffect(() => {
     const handle = (url: string | null) => {
-      if (!url) return;
-      const action = linkAction(url);
-      if (!action) return;
-      const { people, startCall: call, logCall: log } = latest.current;
-      const person = people.find((p) => p.name.trim().toLowerCase() === action.who.trim().toLowerCase());
-      if (!person) {
-        Alert.alert(`No one called "${action.who}"`, 'Check the name in the shortcut matches the app.');
+      const link = parseAppLink(url);
+      if (!link) return;
+      const { people, startCall: call, logCall: log, logIncoming: incoming } = latest.current;
+      if (link.action === 'incoming') {
+        incoming();
         return;
       }
-      if (action.kind === 'call') call(person.id);
-      else {
+      const person = findLinkPerson(people, link);
+      if (!person) {
+        Alert.alert(
+          link.who ? `No one called "${link.who}"` : 'Who is this for?',
+          link.who ? 'Check the name in the shortcut matches the name in Calm Call.' : 'Add ?who= and their name to the end of the link.',
+        );
+        return;
+      }
+      if (link.action === 'call') {
+        if (person.phone) call(person.id);
+        else Alert.alert(`No number for ${person.name}`, 'Add one in Profile → People.');
+      } else {
         log(person.id);
         Alert.alert('Logged', `Call with ${person.name} saved for today.`);
       }
@@ -152,17 +161,6 @@ export function useCalls(): Calls {
   const c = useContext(Ctx);
   if (!c) throw new Error('useCalls must be used inside CallsProvider');
   return c;
-}
-
-/** Reads "log"/"call" and the person's name from a Calm Call link. */
-export function linkAction(url: string): { kind: 'log' | 'call'; who: string } | null {
-  const parsed = ExpoLinking.parse(url);
-  const path = (parsed.path ?? '').replace(/^\/+|\/+$/g, '').split('/').pop() ?? '';
-  const who = parsed.queryParams?.who;
-  if ((path === 'log' || path === 'call') && typeof who === 'string' && who.trim()) {
-    return { kind: path, who };
-  }
-  return null;
 }
 
 /** The link a Shortcut opens to log (or start) a call with this person. */

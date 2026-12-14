@@ -16,6 +16,7 @@ import { StoreProvider, useStore } from './src/store';
 import { useTheme } from './src/theme';
 import { IconName } from './src/ui';
 import { GlassTabBar } from './src/TabBar';
+import { IosBridge } from './src/IosBridge';
 
 /** Replay the intro only after being away this long (1 hour). */
 const INTRO_AFTER_AWAY_MS = 60 * 60 * 1000;
@@ -91,6 +92,7 @@ function Main(props: { tab: Tab; setTab: (t: Tab) => void; now: Date }) {
       </SafeAreaView>
 
       <GlassTabBar tabs={TABS} active={tab} onChange={setTab} />
+      <IosBridge />
     </View>
   );
 }

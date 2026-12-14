@@ -82,6 +82,17 @@ export function planReminders(
     }
   }
 
+  // 1b. "Remind me in 1 hour" (from a reminder's buttons), while that person is still due
+  for (const z of data.settings.snoozes ?? []) {
+    const p = data.people.find((x) => x.id === z.personId);
+    if (!p || z.at <= now.getTime()) continue;
+    const last = lastCallKey(data.calls, p.id);
+    const days = last ? daysBetween(last, today) : p.everyDays;
+    if (last && days < p.everyDays) continue; // called since: no need
+    const msg = nudgeMessage(p, days, openTopics(data.topics, p.id).length);
+    plan.push({ at: new Date(z.at), title: msg.title, body: msg.body, kind: `nudge:${p.id}` });
+  }
+
   // 2. Important dates: a heads-up before, and a morning nudge on the day
   for (const d of data.dates) {
     const on = nextOccurrence(d, now);
@@ -121,6 +132,11 @@ export function planReminders(
   return mergeSameTime(
     plan.filter((r) => r.at.getTime() > now.getTime()).sort((a, b) => a.at.getTime() - b.at.getTime()),
   ).slice(0, MAX_PENDING);
+}
+
+/** Whole days from one YYYY-MM-DD to another. */
+function daysBetween(from: string, to: string): number {
+  return Math.round((keyToDate(to).getTime() - keyToDate(from).getTime()) / 86400000);
 }
 
 /** Several reminders at the same minute become one notification instead of a pile. */

@@ -36,6 +36,27 @@ function isStale(kind: unknown, data: AppData | null): boolean {
   return ids.every((id) => !data.people.some((p) => p.id === id));
 }
 
+/** The buttons under a call reminder (long-press it, or pull it down). */
+export const CALL_REMINDER = 'call-reminder';
+export const ACTION_CALL = 'call';
+export const ACTION_SNOOZE = 'snooze';
+export const ACTION_CALLED = 'called';
+try {
+  Notifications.setNotificationCategoryAsync(CALL_REMINDER, [
+    { identifier: ACTION_CALL, buttonTitle: 'Call now', options: { opensAppToForeground: true } },
+    // these open the app too: iOS drops button taps for a closed app unless it comes to the front
+    { identifier: ACTION_SNOOZE, buttonTitle: 'Remind me in 1 hour', options: { opensAppToForeground: true } },
+    { identifier: ACTION_CALLED, buttonTitle: 'Already called', options: { opensAppToForeground: true } },
+  ]).catch(() => {});
+} catch {
+  // not available here (web preview)
+}
+
+/** The one person a reminder is about, when it's a plain "call X" reminder (not a merged one). */
+export function reminderPersonId(kind: unknown): string | null {
+  return typeof kind === 'string' && /^nudge:[^+]+$/.test(kind) ? kind.slice('nudge:'.length) : null;
+}
+
 Notifications.setNotificationHandler({
   // While the app is open, quietly drop any reminder for someone who was removed
   handleNotification: async (n) => {
@@ -63,7 +84,13 @@ export function rescheduleAll(data: AppData): Promise<void> {
       if (data.settings.remindersOff) return;
       for (const r of planReminders(data, new Date(), familyInfo)) {
         await Notifications.scheduleNotificationAsync({
-          content: { title: r.title, body: r.body, sound: true, data: { kind: r.kind, at: r.at.getTime() } },
+          content: {
+            title: r.title,
+            body: r.body,
+            sound: true,
+            data: { kind: r.kind, at: r.at.getTime() },
+            ...(reminderPersonId(r.kind) ? { categoryIdentifier: CALL_REMINDER } : {}),
+          },
           trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date: r.at },
         });
       }
@@ -102,7 +129,8 @@ export async function sendTestReminder(person: Person | undefined): Promise<void
   const p = person ?? { id: 'x', name: 'Mum', phone: '', everyDays: 5, emoji: '👩' };
   const { title, body } = nudgeMessage(p, p.everyDays, 1);
   await Notifications.scheduleNotificationAsync({
-    content: { title, body, sound: true },
+    // with buttons, so you can try them (long-press the banner)
+    content: { title, body, sound: true, data: { kind: `nudge:${p.id}` }, categoryIdentifier: CALL_REMINDER },
     trigger: { type: Notifications.SchedulableTriggerInputTypes.TIME_INTERVAL, seconds: 5 },
   });
 }

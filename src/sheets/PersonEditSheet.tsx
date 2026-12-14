@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react';
 import { Alert, Pressable, Share, Switch, Text, View } from 'react-native';
 import { shortcutLink } from '../calls';
+import { appLink } from '../links';
+import { hasNative } from '../native';
 import { Person, formatMinutes, newId } from '../storage';
 import { useStore } from '../store';
 import { useFamily } from '../family/family';
@@ -61,6 +63,9 @@ export function PersonEditSheet(props: { visible: boolean; person: Person | null
     family.updateSharedPerson(clean); // keeps the family's copy in sync (if shared)
     props.onClose();
   };
+
+  // calmcall:// in the installed app; Expo Go needs its own exp:// form
+  const link = (kind: 'call' | 'log') => (hasNative ? appLink(kind, draft.name) : shortcutLink(kind, draft.name.trim()));
 
   const remove = () => {
     if (data.people.length <= 1) {
@@ -229,21 +234,22 @@ export function PersonEditSheet(props: { visible: boolean; person: Person | null
 
       {!isNew && draft.name.trim() ? (
         <>
-          <SectionTitle>Siri & Shortcuts (beta)</SectionTitle>
-          <Text style={{ color: t.muted, fontSize: 13, marginBottom: 10, lineHeight: 18 }}>
-            Share a link into the Shortcuts app ("Open URLs" action), name the shortcut, and say it to Siri.
+          <SectionTitle>Shortcuts app</SectionTitle>
+          <Text style={{ color: t.muted, fontSize: 13, marginBottom: 10, lineHeight: 18, paddingHorizontal: 16 }}>
+            Copy a link, then in the Shortcuts app make a shortcut with the "Open URLs" action and paste it. Name the
+            shortcut (like "Call {draft.name.trim()}") to say it to Siri, or add it to your Home Screen.
           </Text>
-          <Button
-            icon="mic-outline"
-            kind="secondary"
-            title={`"I called ${draft.name}" link`}
-            onPress={() => Share.share({ message: shortcutLink('log', draft.name.trim()) })}
-          />
           <Button
             icon="call-outline"
             kind="secondary"
-            title={`"Call ${draft.name}" link`}
-            onPress={() => Share.share({ message: shortcutLink('call', draft.name.trim()) })}
+            title={`"Call ${draft.name.trim()}" link`}
+            onPress={() => Share.share({ message: link('call') })}
+          />
+          <Button
+            icon="checkmark-circle-outline"
+            kind="secondary"
+            title={`"I called ${draft.name.trim()}" link`}
+            onPress={() => Share.share({ message: link('log') })}
             style={{ marginTop: 10 }}
           />
         </>
