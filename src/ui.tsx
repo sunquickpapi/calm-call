@@ -77,6 +77,7 @@ const SF: Partial<Record<IconName, SFSymbol>> = {
   repeat: 'repeat',
   'send-outline': 'paperplane',
   'settings-outline': 'gearshape',
+  'sunny-outline': 'sun.max',
   'share-outline': 'square.and.arrow.up',
   sparkles: 'sparkles',
   'sparkles-outline': 'sparkles',

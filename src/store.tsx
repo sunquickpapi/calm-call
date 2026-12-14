@@ -52,6 +52,11 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   return <Ctx.Provider value={{ data, loaded, update }}>{children}</Ctx.Provider>;
 }
 
+/** The look chosen in Profile → Appearance (undefined = follow the iPhone). Safe outside the provider. */
+export function useAppearance(): 'light' | 'dark' | undefined {
+  return useContext(Ctx)?.data.settings.appearance;
+}
+
 export function useStore(): Store {
   const s = useContext(Ctx);
   if (!s) throw new Error('useStore must be used inside StoreProvider');

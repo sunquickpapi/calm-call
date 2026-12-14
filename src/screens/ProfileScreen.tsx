@@ -15,7 +15,7 @@ import { Person, formatDay, keyToDate, todayKey } from '../storage';
 import { useStore } from '../store';
 import { TAB_BAR_SPACE } from '../TabBar';
 import { useTheme } from '../theme';
-import { Avatar, Footnote, Group, HAIR, LargeTitle, Row, SectionTitle } from '../ui';
+import { Avatar, Footnote, Group, HAIR, LargeTitle, Row, SectionTitle, Segmented } from '../ui';
 
 /** iOS system colours for the icon tiles, as in the Settings app. */
 const TILE = {
@@ -237,6 +237,16 @@ export function ProfileScreen(props: { now: Date }) {
           ? `Maghrib today in ${cityOf(s.city).name} is at ${time(maghribAt(props.now, s.city))}. Reminders due from 10 minutes before until 30 minutes after it wait until it’s over.`
           : 'Reminders may arrive during Maghrib.'}
       </Footnote>
+
+      {/* appearance */}
+      <SectionTitle>Appearance</SectionTitle>
+      <Segmented
+        values={['System', 'Light', 'Dark']}
+        selected={s.appearance === 'light' ? 1 : s.appearance === 'dark' ? 2 : 0}
+        onChange={(i) => setSettings({ appearance: i === 1 ? 'light' : i === 2 ? 'dark' : undefined })}
+        style={{ marginBottom: 0 }}
+      />
+      <Footnote>System matches your iPhone's Light or Dark setting. The button on Home switches between them.</Footnote>
 
       {/* backup */}
       <SectionTitle>Backup</SectionTitle>

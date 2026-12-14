@@ -1,6 +1,6 @@
 import { StatusBar } from 'expo-status-bar';
 import { useEffect, useRef, useState } from 'react';
-import { AppState, Pressable, Text, View } from 'react-native';
+import { Appearance, AppState, Pressable, Text, View } from 'react-native';
 import { SafeAreaProvider, SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { CallsProvider } from './src/calls';
@@ -77,6 +77,17 @@ function Root() {
 
 function Main(props: { tab: Tab; setTab: (t: Tab) => void; now: Date }) {
   const t = useTheme();
+  const { data } = useStore();
+
+  // Light / dark from Profile → Appearance (or Home's button); unset follows the iPhone
+  const appearance = data.settings.appearance;
+  useEffect(() => {
+    try {
+      Appearance.setColorScheme(appearance ?? 'unspecified');
+    } catch {
+      // not available here (web preview)
+    }
+  }, [appearance]);
   const insets = useSafeAreaInsets();
   const { tab, setTab, now } = props;
 

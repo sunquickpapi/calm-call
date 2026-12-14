@@ -1,5 +1,6 @@
 import { useColorScheme } from 'react-native';
 import { Status } from './storage';
+import { useAppearance } from './store';
 
 /**
  * iOS system colours (as in UIKit's "grouped" style), with Calm Call's green as the app tint.
@@ -45,7 +46,9 @@ const dark: typeof light = {
 export type Theme = typeof light;
 
 export function useTheme(): Theme {
-  return useColorScheme() === 'dark' ? dark : light;
+  const system = useColorScheme();
+  const chosen = useAppearance();
+  return (chosen ?? system) === 'dark' ? dark : light;
 }
 
 export function statusColor(t: Theme, s: Status): string {

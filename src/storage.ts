@@ -65,6 +65,8 @@ export type Settings = {
   /** Your own name and picture (emoji or initials), shown on the Profile tab. */
   myName?: string;
   myEmoji?: string;
+  /** Light or dark look; unset follows the iPhone. */
+  appearance?: 'light' | 'dark';
   /** "Remind me in 1 hour" from a reminder's buttons: who and when (ms since 1970). */
   snoozes?: { personId: string; at: number }[];
 };

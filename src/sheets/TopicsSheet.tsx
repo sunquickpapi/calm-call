@@ -6,7 +6,7 @@ import { useTheme } from '../theme';
 import { Button, Card, Checkbox, Chip, Field, Footnote, SectionTitle, Segmented, Sheet, base } from '../ui';
 
 /** Everything still to tell (or ask) people, plus a box to save something new. Opened from Home. */
-export function TopicsSheet(props: { visible: boolean; onClose: () => void }) {
+export function TopicsSheet(props: { visible: boolean; onClose: () => void; initialKind?: 'tell' | 'ask' }) {
   const { data, update } = useStore();
   const t = useTheme();
   const [text, setText] = useState('');
@@ -17,7 +17,7 @@ export function TopicsSheet(props: { visible: boolean; onClose: () => void }) {
   useEffect(() => {
     if (props.visible) {
       setText('');
-      setKindPick(null);
+      setKindPick(props.initialKind ?? null);
     }
   }, [props.visible]);
 
@@ -28,7 +28,7 @@ export function TopicsSheet(props: { visible: boolean; onClose: () => void }) {
       topics: [...d.topics, { id: newId(), personId: forId, text: text.trim(), done: false, createdAt: todayKey(), kind }],
     }));
     setText('');
-    setKindPick(null);
+    setKindPick(kind); // stay on the same tab for the next one
   };
 
   const toggle = (id: string) =>
