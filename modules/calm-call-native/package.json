@@ -1,6 +1,6 @@
 {
   "name": "calm-call-native",
   "version": "1.0.0",
-  "description": "Calm Call's iPhone extras: Home Screen quick actions and the bridge to Siri & Shortcuts",
+  "description": "Calm Call's iPhone extras: Home Screen quick actions",
   "private": true
 }

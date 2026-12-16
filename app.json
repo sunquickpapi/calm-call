@@ -9,7 +9,8 @@
     "ios": {
       "supportsTablet": false,
       "bundleIdentifier": "com.fvlnzm.calmcall",
-      "buildNumber": "2"
+      "buildNumber": "2",
+      "appleTeamId": "44L63F8AN2"
     },
     "android": {
       "adaptiveIcon": {
@@ -25,10 +26,16 @@
     },
     "plugins": [
       "./plugins/withoutPushEntitlement",
-      "./plugins/withCalmCallIntents",
       "expo-notifications",
       "expo-sharing",
-      "expo-status-bar"
+      "expo-status-bar",
+      [
+        "expo-contacts",
+        {
+          "contactsPermission": "Calm Call lets you choose the people you call from your contacts."
+        }
+      ],
+      "@bacons/apple-targets"
     ],
     "runtimeVersion": {
       "policy": "sdkVersion"

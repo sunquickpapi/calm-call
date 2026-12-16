@@ -1,7 +1,7 @@
 Pod::Spec.new do |s|
   s.name           = 'CalmCallNative'
   s.version        = '1.0.0'
-  s.summary        = "Calm Call's iPhone extras: quick actions and the Siri & Shortcuts bridge"
+  s.summary        = "Calm Call's iPhone extras: Home Screen quick actions"
   s.description    = s.summary
   s.license        = 'MIT'
   s.author         = 'Muhammad Naufal'

@@ -1,11 +1,11 @@
 import { useEffect, useState } from 'react';
-import { Alert, Pressable, Share, Switch, Text, View } from 'react-native';
+import { Alert, Platform, Pressable, Share, Switch, Text, View } from 'react-native';
 import { shortcutLink } from '../calls';
 import { appLink } from '../links';
+import { pickContact } from '../pickContact';
 import { hasNative } from '../native';
 import { Person, formatMinutes, newId } from '../storage';
 import { useStore } from '../store';
-import { useFamily } from '../family/family';
 import { useTheme } from '../theme';
 import { Avatar, Button, Card, Chip, Field, SectionTitle, Sheet, Stepper, base, HAIR, Segmented } from '../ui';
 
@@ -35,7 +35,6 @@ export function cleanPicture(v: string): string {
 /** Add or edit one person. Pass person=null to add a new one. */
 export function PersonEditSheet(props: { visible: boolean; person: Person | null; onClose: () => void }) {
   const { data, update } = useStore();
-  const family = useFamily();
   const t = useTheme();
   const [draft, setDraft] = useState<Person>(blank());
 
@@ -60,7 +59,6 @@ export function PersonEditSheet(props: { visible: boolean; person: Person | null
       ...d,
       people: isNew ? [...d.people, clean] : d.people.map((p) => (p.id === clean.id ? clean : p)),
     }));
-    family.updateSharedPerson(clean); // keeps the family's copy in sync (if shared)
     props.onClose();
   };
 
@@ -92,12 +90,24 @@ export function PersonEditSheet(props: { visible: boolean; person: Person | null
 
   return (
     <Sheet visible={props.visible} title={isNew ? 'Add person' : 'Edit person'} onClose={props.onClose} onAction={save}>
+      {Platform.OS !== 'web' ? (
+        <Button
+          icon="person-add-outline"
+          kind="secondary"
+          title={isNew ? 'Choose from Contacts' : 'Update from Contacts'}
+          onPress={async () => {
+            const c = await pickContact();
+            if (!c) return;
+            setDraft((d) => ({ ...d, name: c.name || d.name, phone: c.phone || d.phone }));
+          }}
+          style={{ marginTop: 8, marginBottom: 4 }}
+        />
+      ) : null}
       <Field
         label="Name"
         value={draft.name}
         onChangeText={(name) => setDraft({ ...draft, name })}
         placeholder="e.g. Mak, Abah, Tok"
-        autoFocus={isNew}
       />
       <Field
         label="Phone number"

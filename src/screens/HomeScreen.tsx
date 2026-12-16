@@ -2,14 +2,13 @@ import { TAB_BAR_SPACE } from '../TabBar';
 import { useState } from 'react';
 import { Pressable, ScrollView, Text, View } from 'react-native';
 import { useCalls } from '../calls';
-import { effectiveDays } from '../family/effective';
-import { useFamily } from '../family/family';
 import { callVerb } from '../contact';
 import { isMaghribNow, maghribWindow } from '../prayer';
 import { PersonSheet } from '../sheets/PersonSheet';
 import { PersonEditSheet } from '../sheets/PersonEditSheet';
 import { TopicsSheet } from '../sheets/TopicsSheet';
-import { formatDay, inWindow, isAsk, upcomingDates } from '../storage';
+import { DateTile, Tile, TileLabel } from '../tiles';
+import { daysSince, formatDay, inWindow, isAsk, upcomingDates } from '../storage';
 import { useStore } from '../store';
 import { talkingPoints } from '../smart';
 import { useTheme } from '../theme';
@@ -22,7 +21,6 @@ import { Chevron, Footnote, HAIR, Icon, IconName, LargeTitle, RingAvatar, Sectio
 export function HomeScreen(props: { now: Date; onOpenDates: () => void }) {
   const { data, update } = useStore();
   const { startCall, logIncoming } = useCalls();
-  const family = useFamily();
   const t = useTheme();
   const [openPerson, setOpenPerson] = useState<string | null>(null);
   const [adding, setAdding] = useState(false);
@@ -31,7 +29,7 @@ export function HomeScreen(props: { now: Date; onOpenDates: () => void }) {
 
   const people = data.people
     .map((p) => {
-      const days = effectiveDays(data.calls, p.id, family.infoFor(p.id), props.now);
+      const days = daysSince(data.calls, p.id, props.now);
       const dueIn = days === null ? null : p.everyDays - days; // ≤ 0 means it's time
       const due = days === null || (dueIn !== null && dueIn <= 0);
       const point = due ? talkingPoints(data, p.id, props.now)[0]?.text : undefined;
@@ -230,51 +228,13 @@ function TopicTile(props: { label: string; icon: IconName; items: TopicItem[]; e
   const n = props.items.length;
   const first = props.items[0];
   return (
-    <Pressable
-      onPress={() => {
-        haptic.tap();
-        props.onPress();
-      }}
-      accessibilityRole="button"
-      accessibilityLabel={`${n} ${props.label.toLowerCase()}`}
-      style={({ pressed }) => ({ flex: 1, minHeight: 112, backgroundColor: t.card, borderRadius: 16, padding: 14, opacity: pressed ? 0.7 : 1 })}
-    >
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-        <Icon name={props.icon} size={16} color={n ? t.accent : t.muted} weight="medium" />
-        <Text style={{ fontSize: 13, fontWeight: '600', color: n ? t.accent : t.muted, letterSpacing: 0.2 }}>{props.label.toUpperCase()}</Text>
-      </View>
+    <Tile onPress={props.onPress} label={`${n} ${props.label.toLowerCase()}`}>
+      <TileLabel icon={props.icon} text={props.label} color={n ? t.accent : t.muted} />
       <Text style={{ fontSize: 34, fontWeight: '700', color: n ? t.text : t.muted, marginTop: 4, fontVariant: ['tabular-nums'] }}>{n}</Text>
       <Text style={{ fontSize: 13, color: t.muted, lineHeight: 17, marginTop: 2 }} numberOfLines={2}>
         {first ? `${first.who ? `${first.who.name}: ` : ''}${first.x.text}` : props.empty}
       </Text>
-    </Pressable>
-  );
-}
-
-/** "12 days / Mum's birthday / Fri, 25 Dec" as a tile; orange once it's close. */
-function DateTile(props: { title: string; on: string; inDays: number; soon: boolean; onPress: () => void }) {
-  const t = useTheme();
-  const color = props.soon ? t.warn : t.accent;
-  const big = props.inDays === 0 ? 'Today' : props.inDays === 1 ? 'Tomorrow' : String(props.inDays);
-  return (
-    <Pressable
-      onPress={() => {
-        haptic.tap();
-        props.onPress();
-      }}
-      accessibilityRole="button"
-      accessibilityLabel={`${props.title}, ${props.inDays <= 1 ? big : `in ${props.inDays} days`}`}
-      style={({ pressed }) => ({ flex: 1, minHeight: 112, backgroundColor: t.card, borderRadius: 16, padding: 14, opacity: pressed ? 0.7 : 1 })}
-    >
-      <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 4 }}>
-        <Text style={{ fontSize: props.inDays <= 1 ? 26 : 34, fontWeight: '700', color, fontVariant: ['tabular-nums'] }}>{big}</Text>
-        {props.inDays > 1 ? <Text style={{ fontSize: 15, fontWeight: '600', color }}>days</Text> : null}
-      </View>
-      <Text style={{ fontSize: 15, fontWeight: '600', color: t.text, marginTop: 6 }} numberOfLines={2}>
-        {props.title}
-      </Text>
-      <Text style={{ fontSize: 13, color: t.muted, marginTop: 2 }}>{formatDay(props.on)}</Text>
-    </Pressable>
+    </Tile>
   );
 }
 

@@ -2,31 +2,29 @@
  * Connects Calm Call to the rest of the iPhone:
  * - the buttons under a call reminder (Call now · Remind me in 1 hour · Already called)
  * - Home Screen quick actions (long-press the app icon)
- * - Siri & Shortcuts actions (Call someone, Log a call, Who should I call?, Add something to tell)
  * Renders nothing.
  */
 import * as Notifications from 'expo-notifications';
 import { useEffect, useRef } from 'react';
-import { Alert, AppState } from 'react-native';
+import { Alert, AppState, Linking } from 'react-native';
 import { useCalls } from './calls';
-import { effectiveDays } from './family/effective';
-import { useFamily } from './family/family';
-import { findLinkPerson, parseAppLink } from './links';
-import { hasNative, onPending, QuickAction, setQuickActions, setSnapshot, takeInbox, takePending } from './native';
-import { ACTION_CALL, ACTION_CALLED, ACTION_SNOOZE, reminderPersonId } from './reminders';
-import { lastCallKey, newId, todayKey } from './storage';
+import { hasNative, onPending, QuickAction, setQuickActions, takePending } from './native';
+import { exportBackup } from './backup';
+import { messageUrl } from './contact';
+import { ACTION_CALL, ACTION_CALLED, ACTION_SNOOZE, ACTION_WISH, reminderDayId, reminderPersonId } from './reminders';
+import { wishText } from './wishes';
+import { daysSince, todayKey } from './storage';
 import { useStore } from './store';
 
 const SNOOZE_MS = 60 * 60 * 1000;
 
 export function IosBridge() {
   const { data, update } = useStore();
-  const { startCall, logCall, logIncoming } = useCalls();
-  const family = useFamily();
+  const { startCall, logCall, logIncoming, openLink } = useCalls();
 
   // the handlers below are set up once, so they read the newest values from here
-  const latest = useRef({ data, update, startCall, logCall, logIncoming });
-  latest.current = { data, update, startCall, logCall, logIncoming };
+  const latest = useRef({ data, update, startCall, logCall, logIncoming, openLink });
+  latest.current = { data, update, startCall, logCall, logIncoming, openLink };
 
   // ---- 1. Buttons under a reminder ----
   useEffect(() => {
@@ -37,8 +35,42 @@ export function IosBridge() {
       if (seen.has(key)) return;
       seen.add(key);
       Notifications.clearLastNotificationResponse?.();
-      const personId = reminderPersonId(r.notification.request.content.data?.kind);
+      const kind = r.notification.request.content.data?.kind;
       const { data: d, update: up, startCall: call, logCall: log } = latest.current;
+
+      // "Time for a backup": offer to save one right away
+      if (kind === 'backup' && r.actionIdentifier === Notifications.DEFAULT_ACTION_IDENTIFIER) {
+        setTimeout(
+          () =>
+            Alert.alert('Save a backup?', 'Saves a copy of your people, calls, notes and dates to Files or iCloud Drive.', [
+              { text: 'Not now', style: 'cancel' },
+              {
+                text: 'Save backup',
+                onPress: () =>
+                  exportBackup(latest.current.data)
+                    .then(() => latest.current.update((x) => ({ ...x, settings: { ...x.settings, lastBackup: todayKey() } })))
+                    .catch((e) => Alert.alert("Couldn't make a backup", e instanceof Error ? e.message : String(e))),
+              },
+            ]),
+          500,
+        );
+        return;
+      }
+
+      // on the day: "Send wishes" / "Call now"
+      const dayId = reminderDayId(kind);
+      if (dayId && r.actionIdentifier !== Notifications.DEFAULT_ACTION_IDENTIFIER) {
+        const date = d.dates.find((x) => x.id === dayId);
+        const who = date && d.people.find((p) => p.id === date.personId);
+        if (!date || !who?.phone) return;
+        setTimeout(() => {
+          if (r.actionIdentifier === ACTION_WISH) Linking.openURL(messageUrl(who, wishText(date.title, who.name))).catch(() => {});
+          else if (r.actionIdentifier === ACTION_CALL) call(who.id);
+        }, 500);
+        return;
+      }
+
+      const personId = reminderPersonId(kind);
       const person = d.people.find((p) => p.id === personId);
       if (!person) return;
       // give the app a moment to come to the front before opening the dialer or a sheet
@@ -70,35 +102,12 @@ export function IosBridge() {
     return () => sub.remove();
   }, []);
 
-  // ---- 2 & 3. Quick actions and Siri: act on what they left for the app ----
+  // ---- 2. Quick actions: act on the link the chosen one left for the app ----
   useEffect(() => {
     if (!hasNative) return;
     const run = () => {
-      const { data: d, update: up, startCall: call, logCall: log, logIncoming: incoming } = latest.current;
-
-      // things saved by Siri ("Add something to tell")
-      const inbox = takeInbox();
-      const topics = inbox.flatMap((item) => {
-        const x = item as { kind?: string; text?: string; personId?: string };
-        if (x.kind !== 'topic' || !x.text?.trim()) return [];
-        const personId = x.personId && d.people.some((p) => p.id === x.personId) ? x.personId : null;
-        return [{ id: newId(), personId, text: x.text.trim(), done: false, createdAt: todayKey() }];
-      });
-      if (topics.length) up((y) => ({ ...y, topics: [...y.topics, ...topics] }));
-
-      // one action: call, log, or "they called me"
       const url = takePending();
-      const link = url ? parseAppLink(url) : null;
-      if (!link) return;
-      const person = findLinkPerson(d.people, link);
-      setTimeout(() => {
-        if (link.action === 'incoming') incoming();
-        else if (!person) Alert.alert("Couldn't find that person", 'They may have been removed from Calm Call.');
-        else if (link.action === 'call') {
-          if (person.phone) call(person.id);
-          else Alert.alert(`No number for ${person.name}`, 'Add one in Profile → People.');
-        } else if (link.action === 'log') log(person.id, true);
-      }, 400);
+      if (url) setTimeout(() => latest.current.openLink(url), 400);
     };
     const sub = onPending(run);
     run(); // anything left before the app finished opening
@@ -109,32 +118,18 @@ export function IosBridge() {
     };
   }, []);
 
-  // ---- Keep Siri's copy of your people, and the quick actions, up to date ----
+  // ---- Keep the quick actions up to date ----
   const people = data.people;
   const calls = data.calls;
-  const sent = useRef({ snapshot: '', actions: '' });
+  const sent = useRef({ actions: '' });
   useEffect(() => {
     if (!hasNative) return;
-    const snapshot = JSON.stringify({
-      people: people.map((p) => ({
-        id: p.id,
-        name: p.name,
-        emoji: p.emoji,
-        everyDays: p.everyDays,
-        lastCall: lastCallKey(calls, p.id),
-      })),
-    });
-    if (snapshot !== sent.current.snapshot) {
-      sent.current.snapshot = snapshot;
-      setSnapshot(snapshot);
-    }
-
     // the two people most due for a call, then "They called me"
     const now = new Date();
     const ranked = people
       .filter((p) => p.phone)
       .map((p) => {
-        const days = effectiveDays(calls, p.id, family.infoFor(p.id), now);
+        const days = daysSince(calls, p.id, now);
         return { p, days, dueIn: days === null ? 0 : p.everyDays - days };
       })
       .sort((a, b) => a.dueIn - b.dueIn)

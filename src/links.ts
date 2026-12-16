@@ -3,12 +3,13 @@
  *   calmcall://call?who=Mum       call Mum (phone or WhatsApp, as set for her)
  *   calmcall://log?who=Dad        log today's call with Dad
  *   calmcall://incoming           "They called me": asks who, then logs it
+ *   calmcall://next               call whoever is most due (used by the widget)
  * `who` is matched to a person's name (any capitals); `id` works too.
  * Also reads Expo Go's form: exp://192.168.1.2:8081/--/call?who=Mum
  */
-export type AppLink = { action: 'call' | 'log' | 'incoming'; who: string | null; id: string | null };
+export type AppLink = { action: 'call' | 'log' | 'incoming' | 'next'; who: string | null; id: string | null };
 
-const ACTIONS = ['call', 'log', 'incoming'] as const;
+const ACTIONS = ['call', 'log', 'incoming', 'next'] as const;
 
 export function parseAppLink(url: string | null | undefined): AppLink | null {
   if (!url) return null;
@@ -51,4 +52,26 @@ export function findLinkPerson<P extends { id: string; name: string }>(people: P
 /** The link for one person, e.g. calmcall://call?who=Mum */
 export function appLink(action: 'call' | 'log', name: string): string {
   return `calmcall://${action}?who=${encodeURIComponent(name.trim())}`;
+}
+
+/**
+ * The person most overdue for a call (never called counts as most due), among those with a number.
+ * Ties go to whoever has the shortest "every N days".
+ */
+export function mostDue<P extends { id: string; phone?: string; everyDays: number }>(
+  people: P[],
+  calls: { personId: string | null; date: string }[],
+  now = new Date(),
+): P | null {
+  const today = Date.UTC(now.getFullYear(), now.getMonth(), now.getDate());
+  let best: { p: P; late: number } | null = null;
+  for (const p of people) {
+    if (!p.phone) continue;
+    let last: string | null = null;
+    for (const c of calls) if (c.personId === p.id && (!last || c.date > last)) last = c.date;
+    const days = last ? Math.round((today - Date.UTC(+last.slice(0, 4), +last.slice(5, 7) - 1, +last.slice(8, 10))) / 86400000) : null;
+    const late = days === null ? Number.POSITIVE_INFINITY : days - p.everyDays;
+    if (!best || late > best.late || (late === best.late && p.everyDays < best.p.everyDays)) best = { p, late };
+  }
+  return best?.p ?? null;
 }

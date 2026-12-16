@@ -11,8 +11,6 @@ export type Person = {
   via?: 'phone' | 'whatsapp';
   /** When they're usually free, in minutes after midnight (e.g. 20*60 = 8pm). Missing = any time. */
   window?: { start: number; end: number } | null;
-  /** The matching person in your Family Circle, if shared. */
-  circlePersonId?: string;
 };
 
 export type CallEntry = {
@@ -65,6 +63,8 @@ export type Settings = {
   /** Your own name and picture (emoji or initials), shown on the Profile tab. */
   myName?: string;
   myEmoji?: string;
+  /** The Sunday "your week in calls" reminder (on unless set to false). */
+  weeklyCheckIn?: boolean;
   /** Light or dark look; unset follows the iPhone. */
   appearance?: 'light' | 'dark';
   /** "Remind me in 1 hour" from a reminder's buttons: who and when (ms since 1970). */
@@ -78,8 +78,6 @@ export type AppData = {
   topics: Topic[];
   dates: ImportantDate[];
   settings: Settings;
-  /** The Family Circle this phone belongs to, if any. */
-  family?: { circleId: string; myName: string } | null;
 };
 
 const KEY_V2 = 'call-parents-data-v2';
@@ -142,7 +140,6 @@ export async function loadData(): Promise<AppData> {
         topics: p.topics ?? [],
         dates: p.dates ?? [],
         settings: { ...DEFAULT_DATA.settings, ...p.settings },
-        family: p.family ?? null,
       };
     }
     const rawV1 = await AsyncStorage.getItem(KEY_V1);
@@ -360,7 +357,6 @@ export function parseBackup(text: string): Backup | null {
         topics: Array.isArray(d.topics) ? d.topics : [],
         dates: Array.isArray(d.dates) ? d.dates : [],
         settings: { ...DEFAULT_DATA.settings, ...(d.settings ?? {}) },
-        family: d.family ?? null,
       },
     };
   } catch {

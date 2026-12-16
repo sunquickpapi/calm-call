@@ -3,7 +3,7 @@
  * our Supabase function ("tidy-note"), which calls Cloudflare's free AI with a
  * key that stays on the server. Only the note text and the person's name are sent.
  */
-import { ensureSignedIn, supabase } from './family/supabase';
+import { ensureSignedIn, supabase } from './supabase';
 import { todayKey } from './storage';
 import { AiSuggestion, sanitizeSuggestion } from './aiParse';
 

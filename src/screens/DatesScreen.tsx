@@ -5,7 +5,12 @@ import { DateRule, ImportantDate, formatDay, isEstimate, upcomingDates, yearsLab
 import { useStore } from '../store';
 import { useTheme } from '../theme';
 import { TAB_BAR_SPACE } from '../TabBar';
-import { Button, Card, Chevron, Chip, Icon, SectionTitle, base, HAIR, LargeTitle } from '../ui';
+import { Linking } from 'react-native';
+import { messageUrl } from '../contact';
+import { DateTile, DaysCount, Tile, TileLabel } from '../tiles';
+import { Button, Card, Chip, Footnote, Group, Icon, LargeTitle, Row, SectionTitle, base, haptic } from '../ui';
+import { wishText } from '../wishes';
+import { Person } from '../storage';
 
 export type Suggestion = { title: string; yearly: boolean; personId?: string | null; rule?: DateRule };
 
@@ -54,44 +59,43 @@ export function DatesScreen(props: { now: Date }) {
           <Button title="Add a date" onPress={() => setEditing({ item: null })} style={{ marginTop: 14 }} />
         </Card>
       ) : (
-        <View style={{ gap: 10 }}>
-          {upcoming.map(({ item, on, inDays }) => (
-            <Pressable key={item.id} onPress={() => setEditing({ item })}>
-              <Card style={{ flexDirection: 'row', alignItems: 'center', gap: 14 }}>
-                <View
-                  style={{
-                    width: 58,
-                    height: 58,
-                    borderRadius: 14,
-                    backgroundColor: inDays <= 3 ? t.warn : t.accentSoft,
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                  }}
-                >
-                  <Text style={{ fontSize: 22, fontWeight: '700', color: inDays <= 3 ? '#fff' : t.accent }}>
-                    {inDays}
-                  </Text>
-                  <Text style={{ fontSize: 10, fontWeight: '700', color: inDays <= 3 ? '#fff' : t.accent }}>
-                    {inDays === 1 ? 'DAY' : 'DAYS'}
-                  </Text>
-                </View>
-                <View style={{ flex: 1 }}>
-                  <Text style={{ color: t.text, fontSize: 17, fontWeight: '700' }}>
-                    {item.title}
-                    {yearsLabel(item, on) ? <Text style={{ color: t.accent }}>{` · ${yearsLabel(item, on)}`}</Text> : null}
-                  </Text>
-                  <Text style={{ color: t.muted, fontSize: 13, marginTop: 2 }}>
-                    {formatDay(on, true)}
-                    {isEstimate(item, on) ? ' (expected)' : ''}
-                    {item.rule ? ' · set automatically' : item.yearly ? ' · every year' : ''}
-                    {nameOf(item.personId) ? ` · ${nameOf(item.personId)}` : ''}
-                  </Text>
-                </View>
-                <Chevron />
-              </Card>
-            </Pressable>
-          ))}
-        </View>
+        <>
+          {/* the next one, big */}
+          <NextUp
+            title={upcoming[0].item.title}
+            on={upcoming[0].on}
+            inDays={upcoming[0].inDays}
+            soon={upcoming[0].inDays <= upcoming[0].item.remindDaysBefore}
+            detail={detailOf(upcoming[0].item, upcoming[0].on)}
+            person={data.people.find((p) => p.id === upcoming[0].item.personId) ?? null}
+            onPress={() => setEditing({ item: upcoming[0].item })}
+          />
+
+          {upcoming.length > 1 ? (
+            <>
+              <SectionTitle>Later</SectionTitle>
+              <View style={{ gap: 12 }}>
+                {pairs(upcoming.slice(1)).map((row, i) => (
+                  <View key={i} style={{ flexDirection: 'row', gap: 12 }}>
+                    {row.map(({ item, on, inDays }) => (
+                      <DateTile
+                        key={item.id}
+                        title={item.title}
+                        on={on}
+                        inDays={inDays}
+                        soon={inDays <= item.remindDaysBefore}
+                        extra={yearsLabel(item, on) ?? undefined}
+                        onPress={() => setEditing({ item })}
+                      />
+                    ))}
+                    {row.length === 1 ? <View style={{ flex: 1 }} /> : null}
+                  </View>
+                ))}
+              </View>
+            </>
+          ) : null}
+          <Footnote>Dates turn orange when their heads-up is due. Tap one to change it.</Footnote>
+        </>
       )}
 
       {unused.length > 0 && (
@@ -111,19 +115,11 @@ export function DatesScreen(props: { now: Date }) {
       {past.length > 0 && (
         <>
           <SectionTitle>Passed</SectionTitle>
-          <Card style={{ paddingVertical: 4 }}>
-            {past.map((d, i) => (
-              <Pressable
-                key={d.id}
-                onPress={() => setEditing({ item: d })}
-                style={{ paddingVertical: 12, borderTopWidth: i ? HAIR : 0, borderTopColor: t.line }}
-              >
-                <Text style={{ color: t.muted, fontSize: 15 }}>
-                  {d.title} · {formatDay(d.date, true)} (tap to update for next year)
-                </Text>
-              </Pressable>
+          <Group inset={16}>
+            {past.map((d) => (
+              <Row key={d.id} title={d.title} sub={`${formatDay(d.date, true)} · tap to set next year's date`} onPress={() => setEditing({ item: d })} />
             ))}
-          </Card>
+          </Group>
         </>
       )}
 
@@ -134,5 +130,73 @@ export function DatesScreen(props: { now: Date }) {
         onClose={() => setEditing(null)}
       />
     </ScrollView>
+  );
+}
+
+/** Splits a list into rows of two, for the tile grid. */
+function pairs<T>(list: T[]): T[][] {
+  const out: T[][] = [];
+  for (let i = 0; i < list.length; i += 2) out.push(list.slice(i, i + 2));
+  return out;
+}
+
+/** "Fri, 25 Dec 2026 · turns 60 · every year" */
+function detailOf(item: ImportantDate, on: string): string {
+  return [
+    formatDay(on, true) + (isEstimate(item, on) ? ' (expected)' : ''),
+    yearsLabel(item, on),
+    item.rule ? 'set automatically' : item.yearly ? 'every year' : null,
+  ]
+    .filter(Boolean)
+    .join(' · ');
+}
+
+/** The next date, big, with a "Send wishes" button on the day (when it's someone's with a number). */
+function NextUp(props: {
+  title: string;
+  on: string;
+  inDays: number;
+  soon: boolean;
+  detail: string;
+  person: Person | null;
+  onPress: () => void;
+}) {
+  const t = useTheme();
+  const canWish = props.inDays === 0 && !!props.person?.phone;
+  return (
+    <Tile onPress={props.onPress} label={`Next: ${props.title}`} grow={false} style={{ padding: 18 }}>
+      <TileLabel icon="gift-outline" text="Next up" color={props.soon ? t.warn : t.accent} />
+      <View style={{ marginTop: 6 }}>
+        <DaysCount inDays={props.inDays} soon={props.soon} size={48} />
+      </View>
+      <Text style={{ fontSize: 22, fontWeight: '700', color: t.text, marginTop: 6 }}>{props.title}</Text>
+      <Text style={{ fontSize: 15, color: t.muted, marginTop: 3 }}>
+        {props.detail}
+        {props.person ? ` · ${props.person.name}` : ''}
+      </Text>
+      {canWish && props.person ? (
+        <Pressable
+          onPress={() => {
+            haptic.tap();
+            Linking.openURL(messageUrl(props.person!, wishText(props.title, props.person!.name))).catch(() => {});
+          }}
+          accessibilityRole="button"
+          style={({ pressed }) => ({
+            marginTop: 14,
+            flexDirection: 'row',
+            alignItems: 'center',
+            justifyContent: 'center',
+            gap: 8,
+            paddingVertical: 12,
+            borderRadius: 12,
+            backgroundColor: t.accent,
+            opacity: pressed ? 0.75 : 1,
+          })}
+        >
+          <Icon name="paper-plane-outline" size={18} color={t.onAccent} weight="medium" />
+          <Text style={{ fontSize: 17, fontWeight: '600', color: t.onAccent }}>Send wishes to {props.person.name}</Text>
+        </Pressable>
+      ) : null}
+    </Tile>
   );
 }

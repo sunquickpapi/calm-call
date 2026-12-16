@@ -3,7 +3,6 @@ import { ActivityIndicator, Pressable, Switch, Text, View } from 'react-native';
 import { AiSuggestion, tidyNote } from '../ai';
 import { addDays, formatDay, newId, openTopics, todayKey } from '../storage';
 import { useStore } from '../store';
-import { useFamily } from '../family/family';
 import { useTheme } from '../theme';
 import { Avatar, Button, Card, Checkbox, Chip, Field, Icon, SectionTitle, Sheet, base } from '../ui';
 
@@ -24,8 +23,6 @@ export function AfterCallSheet(props: {
   onClose: () => void;
 }) {
   const { data, update } = useStore();
-  const family = useFamily();
-  const [shareNote, setShareNote] = useState(true);
   const t = useTheme();
   const call = data.calls.find((c) => c.id === props.callId);
   const person = data.people.find((p) => p.id === call?.personId);
@@ -57,7 +54,6 @@ export function AfterCallSheet(props: {
   }, [props.callId]);
 
   if (!call) return null;
-  const isShared = !!(family.circle && person?.circlePersonId);
   const topics = person ? openTopics(data.topics, person.id) : data.topics.filter((x) => !x.done);
 
   const runAi = async () => {
@@ -122,7 +118,6 @@ export function AfterCallSheet(props: {
           : []),
       ],
     }));
-    if (shareNote && isShared) family.setCallNote(call.personId, call.date, note);
     props.onClose();
   };
 
@@ -170,12 +165,6 @@ export function AfterCallSheet(props: {
       )}
 
       <SectionTitle>Anything worth remembering?</SectionTitle>
-      {isShared ? (
-        <View style={[base.row, { justifyContent: 'space-between', marginBottom: 10 }]}>
-          <Text style={{ color: t.muted, fontSize: 14, flex: 1 }}>Share this note with the family</Text>
-          <Switch value={shareNote} onValueChange={setShareNote} trackColor={{ true: t.accent, false: t.line }} />
-        </View>
-      ) : null}
       <Field
         value={note}
         onChangeText={setNote}

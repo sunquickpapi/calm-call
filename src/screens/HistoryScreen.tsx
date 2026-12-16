@@ -2,18 +2,17 @@ import { useState } from 'react';
 import { Alert, Pressable, ScrollView, Text, View } from 'react-native';
 import { bestWeeklyStreak, callsInMonth, monthGrid, personStats, weeklyStreak } from '../stats';
 import { CallEditSheet } from '../sheets/CallEditSheet';
-import { CallEntry, formatDay, personLabel, todayKey } from '../storage';
+import { CallEntry, formatDay, keyToDate, personLabel, todayKey } from '../storage';
 import { useStore } from '../store';
-import { useFamily } from '../family/family';
 import { useTheme } from '../theme';
 import { TAB_BAR_SPACE } from '../TabBar';
-import { Avatar, Card, Icon, SectionTitle, base, HAIR, LargeTitle } from '../ui';
+import { Avatar, Card, Footnote, Group, Icon, LargeTitle, Row, SectionTitle, base } from '../ui';
+import { StatTile } from '../tiles';
 
 const WEEKDAYS = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
 
 export function HistoryScreen(props: { now: Date }) {
   const { data, update } = useStore();
-  const family = useFamily();
   const t = useTheme();
   const [month, setMonth] = useState({ y: props.now.getFullYear(), m: props.now.getMonth() });
   const [selected, setSelected] = useState<string | null>(null);
@@ -22,6 +21,11 @@ export function HistoryScreen(props: { now: Date }) {
 
   const streak = weeklyStreak(data.calls, props.now);
   const best = bestWeeklyStreak(data.calls);
+  const firstCall = data.calls.reduce<string | null>((min, c) => (!min || c.date < min ? c.date : min), null);
+  const since = firstCall
+    ? keyToDate(firstCall).toLocaleDateString(undefined,
+        keyToDate(firstCall).getFullYear() === props.now.getFullYear() ? { month: 'short' } : { month: 'short', year: '2-digit' })
+    : null;
   const inMonth = callsInMonth(data.calls, month.y, month.m);
   const byDay = new Map<string, CallEntry[]>();
   for (const c of inMonth) byDay.set(c.date, [...(byDay.get(c.date) ?? []), c]);
@@ -44,7 +48,6 @@ export function HistoryScreen(props: { now: Date }) {
       { text: 'Cancel', style: 'cancel' },
       { text: 'Delete', style: 'destructive', onPress: () => {
         update((d) => ({ ...d, calls: d.calls.filter((x) => x.id !== c.id) }));
-        family.removeCall(c.personId, c.date);
       } },
     ]);
 
@@ -56,25 +59,25 @@ export function HistoryScreen(props: { now: Date }) {
       <LargeTitle>History</LargeTitle>
 
       <View style={{ flexDirection: 'row', gap: 10 }}>
-        <Card style={{ flex: 1, alignItems: 'center' }}>
-          <Text style={{ fontSize: 34, fontWeight: '700', color: streak > 0 ? t.warn : t.muted }}>🔥 {streak}</Text>
-          <Text style={{ color: t.muted, fontSize: 13, marginTop: 4, textAlign: 'center' }}>
-            week streak{'\n'}(best: {best})
-          </Text>
-        </Card>
-        <Card style={{ flex: 1, alignItems: 'center' }}>
-          <Text style={{ fontSize: 34, fontWeight: '700', color: t.accent }}>{inMonth.length}</Text>
-          <Text style={{ color: t.muted, fontSize: 13, marginTop: 4, textAlign: 'center' }}>
-            calls in{'\n'}
-            {new Date(month.y, month.m, 1).toLocaleDateString(undefined, { month: 'long' })}
-          </Text>
-        </Card>
+        <StatTile
+          icon="calendar-outline"
+          label="Month"
+          value={inMonth.length}
+          sub={`${inMonth.length === 1 ? 'call' : 'calls'} in ${new Date(month.y, month.m, 1).toLocaleDateString(undefined, { month: 'short' })}`}
+        />
+        <StatTile
+          icon="flame-outline"
+          label="In a row"
+          value={streak}
+          sub={`${streak === 1 ? 'week' : 'weeks'} · best ${best}`}
+          color={streak > 0 ? t.warn : undefined}
+        />
+        <StatTile icon="call-outline" label="All calls" value={data.calls.length} sub={since ? `since ${since}` : undefined} />
       </View>
-      <Text style={{ color: t.muted, fontSize: 13, marginTop: 8 }}>
-        Your streak grows each week you call anyone at least once.
-      </Text>
+      <Footnote>A week counts toward your streak when you call anyone at least once.</Footnote>
 
-      <Card style={{ marginTop: 16 }}>
+      <SectionTitle>Calendar</SectionTitle>
+      <Card style={{ borderRadius: 16 }}>
         <View style={[base.row, { justifyContent: 'space-between', marginBottom: 12 }]}>
           <Pressable onPress={() => shift(-1)} hitSlop={12} accessibilityLabel="Previous month">
             <Icon name="chevron-back" size={22} color={t.accent} />
@@ -138,77 +141,76 @@ export function HistoryScreen(props: { now: Date }) {
       {data.people.length > 0 && (
         <>
           <SectionTitle>Per person</SectionTitle>
-          <Card style={{ paddingVertical: 4 }}>
-            {data.people.map((p, i) => {
+          <Group inset={16 + 36 + 12}>
+            {data.people.map((p) => {
               const st = personStats(data.calls, p.id, props.now);
               const inThisMonth = inMonth.filter((c) => c.personId === p.id).length;
               return (
-                <View
+                <Row
                   key={p.id}
-                  style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 12, borderTopWidth: i ? HAIR : 0, borderTopColor: t.line }}
-                >
-                  <Avatar emoji={p.emoji} size={36} />
-                  <View style={{ flex: 1 }}>
-                    <Text style={{ color: t.text, fontSize: 16, fontWeight: '600' }}>{p.name}</Text>
-                    <Text style={{ color: t.muted, fontSize: 13, marginTop: 2, lineHeight: 18 }}>
-                      {st.total === 0
-                        ? 'No calls yet'
-                        : [
-                            `${inThisMonth} in ${new Date(month.y, month.m, 1).toLocaleDateString(undefined, { month: 'long' })}`,
-                            st.usualGap !== null ? `usually every ${st.usualGap} day${st.usualGap === 1 ? '' : 's'}` : null,
-                            st.longestGap !== null ? `longest gap ${st.longestGap} days` : null,
-                          ]
-                            .filter(Boolean)
-                            .join(' · ')}
-                    </Text>
-                  </View>
-                </View>
+                  left={<Avatar emoji={p.emoji} size={36} />}
+                  title={p.name}
+                  sub={
+                    st.total === 0
+                      ? 'No calls yet'
+                      : [
+                          st.usualGap !== null ? `Usually every ${st.usualGap} day${st.usualGap === 1 ? '' : 's'}` : null,
+                          st.longestGap !== null ? `longest gap ${st.longestGap} days` : null,
+                        ]
+                          .filter(Boolean)
+                          .join(' · ') || `${st.total} call${st.total === 1 ? '' : 's'}`
+                  }
+                  value={String(inThisMonth)}
+                />
               );
             })}
-          </Card>
+          </Group>
+          <Footnote>The number is how many calls this month{isCurrentMonth ? '' : ' (the month shown above)'}.</Footnote>
         </>
       )}
 
       <SectionTitle>{selected ? formatDay(selected) : 'Recent calls'}</SectionTitle>
-      <Card style={{ paddingVertical: 4 }}>
-        {list.length === 0 ? (
-          <Text style={{ color: t.muted, paddingVertical: 12 }}>
-            {selected ? 'No calls this day.' : 'Your calls will show up here.'}
-          </Text>
-        ) : (
-          list.map((c, i) => (
-            <Pressable
-              key={c.id}
-              onPress={() => setEditingCall(c)}
-              onLongPress={() => remove(c)}
-              style={{ paddingVertical: 12, borderTopWidth: i ? HAIR : 0, borderTopColor: t.line }}
-            >
-              <View style={[base.row, { justifyContent: 'space-between' }]}>
-                <View style={[base.row, { gap: 10 }]}>
-                  {data.people.find((p) => p.id === c.personId) ? (
-                    <Avatar emoji={data.people.find((p) => p.id === c.personId)!.emoji} size={30} />
-                  ) : (
-                    <Icon name="call-outline" size={20} color={t.muted} />
-                  )}
-                  <Text style={{ color: t.text, fontSize: 16, fontWeight: '600' }}>
-                    {data.people.find((p) => p.id === c.personId)?.name ?? 'Someone'}
-                  </Text>
+      {list.length === 0 ? (
+        <Group inset={16}>
+          <Row title={selected ? 'No calls this day.' : 'Your calls will show up here.'} />
+        </Group>
+      ) : (
+        <Group inset={16 + 30 + 12}>
+          {list.map((c) => {
+            const who = data.people.find((p) => p.id === c.personId);
+            return (
+              <Pressable
+                key={c.id}
+                onPress={() => setEditingCall(c)}
+                onLongPress={() => remove(c)}
+                accessibilityRole="button"
+                style={({ pressed }) => ({ backgroundColor: pressed ? t.fill : 'transparent' })}
+              >
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 10, paddingHorizontal: 16, minHeight: 52 }}>
+                  {who ? <Avatar emoji={who.emoji} size={30} /> : <Icon name="call-outline" size={20} color={t.muted} />}
+                  <View style={{ flex: 1 }}>
+                    <Text style={{ color: t.text, fontSize: 17 }} numberOfLines={1}>
+                      {who?.name ?? 'Someone'}
+                    </Text>
+                    {c.note ? (
+                      <Text style={{ color: t.muted, fontSize: 13, marginTop: 1 }} numberOfLines={2}>
+                        {c.note}
+                      </Text>
+                    ) : null}
+                  </View>
+                  <Text style={{ color: t.muted, fontSize: 15 }}>{formatDay(c.date)}</Text>
                 </View>
-                <Text style={{ color: t.muted }}>{formatDay(c.date)}</Text>
-              </View>
-              {c.note ? <Text style={{ color: t.muted, marginTop: 4 }}>{c.note}</Text> : null}
-            </Pressable>
-          ))
-        )}
-      </Card>
+              </Pressable>
+            );
+          })}
+        </Group>
+      )}
       {!selected && all.length > shown ? (
         <Pressable onPress={() => setShown((n) => n + 20)} hitSlop={8} style={{ marginTop: 12, alignItems: 'center' }}>
           <Text style={{ color: t.accent, fontWeight: '600', fontSize: 15 }}>See more ({all.length - shown} older)</Text>
         </Pressable>
       ) : null}
-      <Text style={{ color: t.muted, fontSize: 12, marginTop: 8, textAlign: 'center' }}>
-        Tap a call to change who it was with or its note.
-      </Text>
+      <Footnote>Tap a call to change who it was with or its note. Touch and hold to delete it.</Footnote>
       <CallEditSheet call={editingCall} onClose={() => setEditingCall(null)} />
     </ScrollView>
   );

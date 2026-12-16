@@ -1,10 +1,10 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { createClient, SupabaseClient } from '@supabase/supabase-js';
-import { SUPABASE_KEY, SUPABASE_URL } from '../config';
+import { SUPABASE_KEY, SUPABASE_URL } from './config';
 
-export const familyConfigured = SUPABASE_URL.startsWith('https://') && !SUPABASE_KEY.startsWith('PASTE');
+export const supabaseConfigured = SUPABASE_URL.startsWith('https://') && !SUPABASE_KEY.startsWith('PASTE');
 
-export const supabase: SupabaseClient | null = familyConfigured
+export const supabase: SupabaseClient | null = supabaseConfigured
   ? createClient(SUPABASE_URL, SUPABASE_KEY, {
       auth: {
         storage: AsyncStorage,
@@ -17,7 +17,7 @@ export const supabase: SupabaseClient | null = familyConfigured
 
 /** Make sure this phone has a (silent, anonymous) account. Returns the user id. */
 export async function ensureSignedIn(): Promise<string> {
-  if (!supabase) throw new Error('Family sync is not set up yet (see src/config.ts).');
+  if (!supabase) throw new Error('Supabase is not set up yet (see src/config.ts).');
   const { data } = await supabase.auth.getSession();
   if (data.session?.user) return data.session.user.id;
   const res = await supabase.auth.signInAnonymously();

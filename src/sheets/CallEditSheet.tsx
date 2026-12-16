@@ -1,6 +1,5 @@
 import { useEffect, useState } from 'react';
 import { Alert, Text, View } from 'react-native';
-import { useFamily } from '../family/family';
 import { CallEntry, formatDay, personLabel } from '../storage';
 import { useStore } from '../store';
 import { useTheme } from '../theme';
@@ -9,7 +8,6 @@ import { Button, Chip, Field, SectionTitle, Sheet, base } from '../ui';
 /** Fix a logged call from History: who it was with, its note, or delete it. */
 export function CallEditSheet(props: { call: CallEntry | null; onClose: () => void }) {
   const { data, update } = useStore();
-  const family = useFamily();
   const t = useTheme();
   const [personId, setPersonId] = useState<string | null>(null);
   const [note, setNote] = useState('');
@@ -42,8 +40,6 @@ export function CallEditSheet(props: { call: CallEntry | null; onClose: () => vo
         : d.calls.map((c) => (c.id === call.id ? { ...c, personId, note: cleanNote } : c)),
     }));
     if (moved) {
-      family.removeCall(call.personId, call.date);
-      family.postCall(personId, call.date);
     }
     props.onClose();
   };
@@ -56,7 +52,6 @@ export function CallEditSheet(props: { call: CallEntry | null; onClose: () => vo
         style: 'destructive',
         onPress: () => {
           update((d) => ({ ...d, calls: d.calls.filter((c) => c.id !== call.id) }));
-          family.removeCall(call.personId, call.date);
           props.onClose();
         },
       },

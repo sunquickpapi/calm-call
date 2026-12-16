@@ -36,6 +36,8 @@ const SF: Partial<Record<IconName, SFSymbol>> = {
   remove: 'minus',
   calendar: 'calendar',
   'calendar-outline': 'calendar',
+  'flame-outline': 'flame',
+  'paper-plane-outline': 'paperplane',
   call: 'phone.fill',
   'call-outline': 'phone',
   'chatbubble-ellipses': 'ellipsis.bubble.fill',

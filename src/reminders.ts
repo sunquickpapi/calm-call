@@ -8,16 +8,8 @@
 import * as Notifications from 'expo-notifications';
 import { nudgeMessage, planReminders } from './plan';
 import { AppData, Person } from './storage';
-import { PersonFamilyInfo } from './family/turns';
 
-let familyInfo: Map<string, PersonFamilyInfo> | null = null;
 let lastData: AppData | null = null;
-
-/** Called by the Family Circle whenever who-called-when changes. */
-export function setFamilyInfo(info: Map<string, PersonFamilyInfo>) {
-  familyInfo = info;
-  if (lastData) rescheduleAll(lastData).catch(() => {});
-}
 
 /** Person ids a reminder is about, from the kind tag (e.g. "nudge:abc+date:xyz"). */
 function personIdsOf(kind: unknown): string[] {
@@ -41,6 +33,17 @@ export const CALL_REMINDER = 'call-reminder';
 export const ACTION_CALL = 'call';
 export const ACTION_SNOOZE = 'snooze';
 export const ACTION_CALLED = 'called';
+/** On the day of a date that's someone's: Send wishes · Call now. */
+export const DAY_REMINDER = 'day-reminder';
+export const ACTION_WISH = 'wish';
+try {
+  Notifications.setNotificationCategoryAsync(DAY_REMINDER, [
+    { identifier: ACTION_WISH, buttonTitle: 'Send wishes', options: { opensAppToForeground: true } },
+    { identifier: ACTION_CALL, buttonTitle: 'Call now', options: { opensAppToForeground: true } },
+  ]).catch(() => {});
+} catch {
+  // not available here (web preview)
+}
 try {
   Notifications.setNotificationCategoryAsync(CALL_REMINDER, [
     { identifier: ACTION_CALL, buttonTitle: 'Call now', options: { opensAppToForeground: true } },
@@ -50,6 +53,23 @@ try {
   ]).catch(() => {});
 } catch {
   // not available here (web preview)
+}
+
+/** The date an on-the-day reminder is about ("day:abc"), when it isn't merged with others. */
+export function reminderDayId(kind: unknown): string | null {
+  return typeof kind === 'string' && /^day:[^+]+$/.test(kind) ? kind.slice('day:'.length) : null;
+}
+
+/** The buttons (if any) a planned reminder gets. */
+function categoryFor(kind: string, data: AppData): string | undefined {
+  if (reminderPersonId(kind)) return CALL_REMINDER;
+  const dayId = reminderDayId(kind);
+  if (dayId) {
+    const date = data.dates.find((d) => d.id === dayId);
+    const who = date && data.people.find((p) => p.id === date.personId);
+    if (who?.phone) return DAY_REMINDER;
+  }
+  return undefined;
 }
 
 /** The one person a reminder is about, when it's a plain "call X" reminder (not a merged one). */
@@ -82,14 +102,14 @@ export function rescheduleAll(data: AppData): Promise<void> {
     .then(async () => {
       await cancelEverything();
       if (data.settings.remindersOff) return;
-      for (const r of planReminders(data, new Date(), familyInfo)) {
+      for (const r of planReminders(data, new Date())) {
         await Notifications.scheduleNotificationAsync({
           content: {
             title: r.title,
             body: r.body,
             sound: true,
             data: { kind: r.kind, at: r.at.getTime() },
-            ...(reminderPersonId(r.kind) ? { categoryIdentifier: CALL_REMINDER } : {}),
+            ...(categoryFor(r.kind, data) ? { categoryIdentifier: categoryFor(r.kind, data) } : {}),
           },
           trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date: r.at },
         });

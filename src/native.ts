@@ -1,6 +1,5 @@
 /**
- * Calm Call's own iPhone module (modules/calm-call-native): Home Screen quick actions
- * and the hand-off from Siri & Shortcuts. It only exists in the Xcode build, so every
+ * Calm Call's own iPhone module (modules/calm-call-native): Home Screen quick actions. It only exists in the Xcode build, so every
  * function here quietly does nothing in Expo Go or the web preview.
  */
 import { requireOptionalNativeModule } from 'expo';
@@ -16,25 +15,17 @@ export type QuickAction = {
 };
 
 type NativeModuleShape = {
-  setSnapshot(json: string): void;
   takePending(): string | null;
-  takeInbox(): string[];
   setQuickActions(items: QuickAction[]): Promise<void>;
   addListener(event: 'onPending', listener: () => void): { remove(): void };
 };
 
 const native = requireOptionalNativeModule<NativeModuleShape>('CalmCallNative');
 
-/** True in the Xcode build, where quick actions and Siri work. */
+/** True in the Xcode build, where quick actions work. */
 export const hasNative = native !== null;
 
-export function setSnapshot(json: string): void {
-  try {
-    native?.setSnapshot(json);
-  } catch {}
-}
-
-/** The action Siri or a quick action left for the app, if any (cleared once read). */
+/** The action a quick action left for the app, if any (cleared once read). */
 export function takePending(): string | null {
   try {
     return native?.takePending() ?? null;
@@ -43,26 +34,11 @@ export function takePending(): string | null {
   }
 }
 
-/** Things Siri saved while the app was closed (cleared once read). */
-export function takeInbox(): unknown[] {
-  try {
-    return (native?.takeInbox() ?? []).flatMap((s) => {
-      try {
-        return [JSON.parse(s)];
-      } catch {
-        return [];
-      }
-    });
-  } catch {
-    return [];
-  }
-}
-
 export function setQuickActions(items: QuickAction[]): void {
   native?.setQuickActions(items).catch(() => {});
 }
 
-/** Runs `fn` whenever Siri or a quick action leaves something for the app. */
+/** Runs `fn` whenever a quick action leaves something for the app. */
 export function onPending(fn: () => void): { remove(): void } {
   try {
     return native?.addListener('onPending', fn) ?? { remove() {} };

@@ -4,18 +4,18 @@ import { Alert, Platform, Pressable, ScrollView, Switch, Text, View } from 'reac
 import appJson from '../../app.json';
 import { exportBackup, pickBackup } from '../backup';
 import { LogoMark } from '../logo';
+import { BACKUP_EVERY_DAYS } from '../plan';
 import { cityOf, maghribAt } from '../prayer';
 import { PendingReminder, listPending, sendTestReminder } from '../reminders';
 import { CitySheet } from '../sheets/CitySheet';
 import { PersonEditSheet, initialsOf } from '../sheets/PersonEditSheet';
 import { ProfileEditSheet } from '../sheets/ProfileEditSheet';
 import { RemindersSheet } from '../sheets/RemindersSheet';
-import { callsInMonth, weeklyStreak } from '../stats';
-import { Person, formatDay, keyToDate, todayKey } from '../storage';
+import { Person, daysBetween, formatDay, keyToDate, todayKey } from '../storage';
 import { useStore } from '../store';
 import { TAB_BAR_SPACE } from '../TabBar';
 import { useTheme } from '../theme';
-import { Avatar, Footnote, Group, HAIR, LargeTitle, Row, SectionTitle, Segmented } from '../ui';
+import { Avatar, Footnote, Group, LargeTitle, Row, SectionTitle, Segmented } from '../ui';
 
 /** iOS system colours for the icon tiles, as in the Settings app. */
 const TILE = {
@@ -59,7 +59,7 @@ export function ProfileScreen(props: { now: Date }) {
   }, [data, refreshPending]);
 
   // ---- you ----
-  const myName = s.myName ?? data.family?.myName ?? '';
+  const myName = s.myName ?? '';
   const myPicture = s.myEmoji || initialsOf(myName) || '🙂';
   const firstCall = data.calls.reduce<string | null>((min, c) => (!min || c.date < min ? c.date : min), null);
   const since = firstCall
@@ -71,10 +71,6 @@ export function ProfileScreen(props: { now: Date }) {
       ? 'Add the people you want to call'
       : `${n} ${n === 1 ? 'person' : 'people'}${since ? ` · calling since ${since}` : ''}`;
 
-  // ---- numbers ----
-  const thisMonth = callsInMonth(data.calls, props.now.getFullYear(), props.now.getMonth()).length;
-  const streak = weeklyStreak(data.calls, props.now);
-
   // ---- reminder time ----
   const reminderAt = new Date(2000, 0, 1, s.hour, s.minute);
   const bump = (delta: number) => {
@@ -83,6 +79,7 @@ export function ProfileScreen(props: { now: Date }) {
   };
 
   // ---- backup ----
+  const backupAge = s.lastBackup ? daysBetween(keyToDate(s.lastBackup), props.now) : null;
   const doExport = async () => {
     try {
       await exportBackup(data);
@@ -103,8 +100,7 @@ export function ProfileScreen(props: { now: Date }) {
         `From ${when}: ${b.data.people.length} people, ${b.data.calls.length} calls, ${b.data.dates.length} dates.\n\nThis replaces everything on this phone.`,
         [
           { text: 'Cancel', style: 'cancel' },
-          // keep this phone's own Family Circle link: circle access belongs to the phone, not the file
-          { text: 'Restore', style: 'destructive', onPress: () => update((d) => ({ ...b.data, family: d.family ?? null })) },
+          { text: 'Restore', style: 'destructive', onPress: () => update(() => b.data) },
         ],
       );
     } catch (e) {
@@ -136,15 +132,6 @@ export function ProfileScreen(props: { now: Date }) {
           <Text style={{ fontSize: 15, fontWeight: '600', color: t.accent }}>Edit profile</Text>
         </View>
       </Pressable>
-
-      {/* numbers */}
-      <View style={{ flexDirection: 'row', backgroundColor: t.card, borderRadius: 12, marginTop: 24, paddingVertical: 14 }}>
-        <Stat value={thisMonth} label="This month" />
-        <View style={{ width: HAIR, backgroundColor: t.line, marginVertical: 4 }} />
-        <Stat value={streak} label={streak === 1 ? 'Week in a row' : 'Weeks in a row'} />
-        <View style={{ width: HAIR, backgroundColor: t.line, marginVertical: 4 }} />
-        <Stat value={data.calls.length} label="All calls" />
-      </View>
 
       {/* people */}
       <SectionTitle>People</SectionTitle>
@@ -193,6 +180,15 @@ export function ProfileScreen(props: { now: Date }) {
                 />
               ) : undefined
             }
+          />
+        ) : null}
+        {remindersOn ? (
+          <Row
+            icon="calendar"
+            tint={TILE.green}
+            title="Sunday check-in"
+            sub="Your week in calls, every Sunday"
+            right={toggle(s.weeklyCheckIn !== false, (on) => setSettings({ weeklyCheckIn: on }))}
           />
         ) : null}
         <Row
@@ -260,9 +256,12 @@ export function ProfileScreen(props: { now: Date }) {
         />
         <Row icon="cloud-download" tint={TILE.gray} title="Restore from a backup" onPress={doRestore} />
       </Group>
-      <Footnote>
-        Your people, calls, notes and dates are kept only on this phone. Save a backup to Files or iCloud Drive so nothing is
-        lost if you change phones.
+      <Footnote style={backupAge !== null && backupAge > BACKUP_EVERY_DAYS ? { color: t.warn } : undefined}>
+        {backupAge === null
+          ? 'Your people, calls, notes and dates are kept only on this phone. Save a backup to Files or iCloud Drive so nothing is lost if you change phones.'
+          : backupAge > BACKUP_EVERY_DAYS
+            ? `Your last backup was ${backupAge} days ago. Save a new one so recent calls and notes aren't lost.`
+            : "Your people, calls, notes and dates are kept only on this phone. You'll get a gentle reminder each month to save a new backup."}
       </Footnote>
 
       {/* about */}
@@ -276,15 +275,5 @@ export function ProfileScreen(props: { now: Date }) {
       <RemindersSheet visible={remindersOpen} onClose={() => setRemindersOpen(false)} pending={pending} refresh={refreshPending} />
       <CitySheet visible={cityOpen} onClose={() => setCityOpen(false)} />
     </ScrollView>
-  );
-}
-
-function Stat(props: { value: number; label: string }) {
-  const t = useTheme();
-  return (
-    <View style={{ flex: 1, alignItems: 'center' }}>
-      <Text style={{ fontSize: 22, fontWeight: '700', color: t.text, fontVariant: ['tabular-nums'] }}>{props.value}</Text>
-      <Text style={{ fontSize: 12, color: t.muted, marginTop: 2 }}>{props.label}</Text>
-    </View>
   );
 }

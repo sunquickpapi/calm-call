@@ -1,11 +1,8 @@
 import { useState } from 'react';
 import { ActionSheetIOS, Alert, Pressable, Text, View } from 'react-native';
 import { useCalls } from '../calls';
-import { effectiveDays } from '../family/effective';
-import { laterDay } from '../family/turns';
-import { useFamily } from '../family/family';
 import { callVerb } from '../contact';
-import { Topic, formatDay, isAsk, lastCallKey, newId, openTopics, personStatus, todayKey, upcomingDates, yearsLabel } from '../storage';
+import { Topic, daysSince, formatDay, isAsk, lastCallKey, newId, openTopics, personStatus, todayKey, upcomingDates, yearsLabel } from '../storage';
 import { learnedTime } from '../smart';
 import { useStore } from '../store';
 import { statusColor, useTheme } from '../theme';
@@ -16,7 +13,6 @@ import { PersonEditSheet } from './PersonEditSheet';
 export function PersonSheet(props: { personId: string | null; onClose: () => void }) {
   const { data, update } = useStore();
   const { startCall, logCall } = useCalls();
-  const family = useFamily();
   const t = useTheme();
   const [text, setText] = useState('');
   /** null = decide from the text ("ask…" → Ask), until you tap Tell or Ask yourself */
@@ -28,8 +24,7 @@ export function PersonSheet(props: { personId: string | null; onClose: () => voi
   const person = data.people.find((p) => p.id === props.personId);
   const visible = !!person;
 
-  const famInfo = person ? family.infoFor(person.id) : null;
-  const days = person ? effectiveDays(data.calls, person.id, famInfo) : null;
+  const days = person ? daysSince(data.calls, person.id) : null;
   const status = person ? personStatus(days, person.everyDays) : 'none';
   const topics = person ? openTopics(data.topics, person.id) : [];
   const followUps = topics.filter((x) => isAsk(x));
@@ -105,9 +100,7 @@ export function PersonSheet(props: { personId: string | null; onClose: () => voi
       ...d,
       people: d.people.map((p) => (p.id === person.id ? { ...p, window: { start: usual.start, end: usual.end } } : p)),
     }));
-  const mine = lastCallKey(data.calls, person.id);
-  const last = laterDay(mine, famInfo?.lastDay);
-  const lastBy = famInfo && famInfo.lastDay && famInfo.lastDay === last && !famInfo.lastByMe && famInfo.lastDay !== mine ? famInfo.lastBy : null;
+  const last = lastCallKey(data.calls, person.id);
 
   return (
     <Sheet visible={visible} title={person.name} onClose={props.onClose}>
@@ -118,13 +111,8 @@ export function PersonSheet(props: { personId: string | null; onClose: () => voi
             {days === null ? 'No calls logged yet' : days === 0 ? 'Called today' : `day${days > 1 ? 's' : ''} since your last call`}
           </Text>
           <Text style={{ fontSize: 13, color: t.muted, marginTop: 6 }}>
-            {last ? `Last call ${formatDay(last)}${lastBy ? ` by ${lastBy}` : ''} · ` : ''}reminder after {person.everyDays} days
+            {last ? `Last call ${formatDay(last)} · ` : ''}reminder after {person.everyDays} days
           </Text>
-          {famInfo && famInfo.memberCount > 1 ? (
-            <Text style={{ fontSize: 13, color: famInfo.myTurn ? t.accent : t.muted, marginTop: 4, fontWeight: '600' }}>
-              {famInfo.myTurn ? "It's your turn to call next" : `${famInfo.turnName}'s turn to call next`}
-            </Text>
-          ) : null}
         </Card>
 
         <SectionTitle>Before you call</SectionTitle>

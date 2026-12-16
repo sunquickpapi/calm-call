@@ -18,3 +18,10 @@ export function contactUrl(p: Person): string {
 export function callVerb(p: Person): string {
   return p.via === 'whatsapp' ? `WhatsApp ${p.name}` : `Call ${p.name}`;
 }
+
+/** Opens a message to them with `text` already typed: WhatsApp if that's how you reach them, else Messages. */
+export function messageUrl(p: Person, text: string): string {
+  const body = encodeURIComponent(text);
+  if (p.via === 'whatsapp') return `https://wa.me/${internationalNumber(p.phone)}?text=${body}`;
+  return `sms:${p.phone.replace(/[^\d+]/g, '')}&body=${body}`;
+}

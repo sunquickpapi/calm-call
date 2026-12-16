@@ -17,26 +17,12 @@ public class CalmCallNativeModule: Module {
 
     Events("onPending")
 
-    /// Keeps Siri's copy of your people up to date.
-    Function("setSnapshot") { (json: String) in
-      UserDefaults.standard.set(json, forKey: CalmCallShared.snapshotKey)
-      CalmCallNativeModule.refreshSiriPhrases()
-    }
-
     /// The waiting action (a calmcall:// link), cleared once read.
     Function("takePending") { () -> String? in
       let defaults = UserDefaults.standard
       let url = defaults.string(forKey: CalmCallShared.pendingKey)
       defaults.removeObject(forKey: CalmCallShared.pendingKey)
       return url
-    }
-
-    /// Things Siri saved while the app was closed, cleared once read.
-    Function("takeInbox") { () -> [String] in
-      let defaults = UserDefaults.standard
-      let items = defaults.stringArray(forKey: CalmCallShared.inboxKey) ?? []
-      defaults.removeObject(forKey: CalmCallShared.inboxKey)
-      return items
     }
 
     /// The menu you get when you long-press the app icon (iOS shows up to 4).
@@ -68,16 +54,5 @@ public class CalmCallNativeModule: Module {
 
   @objc func handlePending(_ notification: Notification) {
     sendEvent("onPending", [:])
-  }
-
-  /// Tells Siri the names changed, so "Call Mum with Calm Call" keeps working.
-  /// The phrases live in the app target (CalmCallIntents.swift), reached by name.
-  static func refreshSiriPhrases() {
-    guard let cls = NSClassFromString("CalmCallSiriPhrases") else { return }
-    let selector = NSSelectorFromString("refresh")
-    let target = cls as AnyObject
-    if target.responds(to: selector) {
-      _ = target.perform(selector)
-    }
   }
 }

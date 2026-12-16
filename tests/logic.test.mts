@@ -122,7 +122,7 @@ const mday = { ...raya, id: 'm', rule: 'mothers-day' };
 assert.equal(st.nextOccurrence(mday, new Date(2026, 10, 20)), '2027-05-09');
 // reminders get planned for rule dates
 const ruleplan = planReminders({ ...DEFAULT_DATA, dates: [mday] }, new Date(2027, 4, 1));
-assert.ok(ruleplan.some((r: any) => r.kind === 'date:m' && r.at.getDate() === 9 && r.at.getMonth() === 4));
+assert.ok(ruleplan.some((r: any) => r.kind === 'day:m' && r.at.getDate() === 9 && r.at.getMonth() === 4));
 console.log('auto dates: ok');
 
 // ---- backup ----
@@ -196,5 +196,86 @@ console.log('ages: ok');
   assert.equal(L.findLinkPerson(ppl, { action: 'call', who: 'Abah', id: null }), null);
   assert.equal(L.appLink('call', ' Mak Su '), 'calmcall://call?who=Mak%20Su');
   console.log('links: ok');
+}
+
+// ---- gentler, spaced-out overdue nudges ----
+{
+  const t0 = new Date(2026, 11, 16, 12, 0);
+  const people = [{ id: 'mum', name: 'Mum', phone: '1', everyDays: 5, emoji: '👩' }];
+  const d0 = { ...DEFAULT_DATA, people, calls: [{ id: 'c', date: '2026-12-16', personId: 'mum' }], settings: { ...DEFAULT_DATA.settings, avoidMaghrib: false, weeklyCheckIn: false } };
+  const nudges = planReminders(d0, t0).filter((r: any) => r.kind === 'nudge:mum');
+  const lateDays = nudges.map((r: any) => Math.round((r.at.getTime() - new Date(2026, 11, 21, 20, 30).getTime()) / 86400000));
+  assert.deepEqual(lateDays.slice(0, 9), [0, 1, 2, 3, 4, 5, 6, 8, 10], lateDays.join(','));
+  assert.ok(!nudges.some((r: any) => /🚨|seriously/.test(r.title + r.body)), 'harsh wording is gone');
+  console.log('nudges: ok');
+}
+
+// ---- Sunday check-in ----
+{
+  const P2 = await import(P + 'src/plan.ts');
+  assert.equal(st.todayKey(P2.nextSunday(new Date(2026, 11, 16))), '2026-12-20'); // Wed → Sun
+  assert.equal(st.todayKey(P2.nextSunday(new Date(2026, 11, 20, 9))), '2026-12-20'); // Sunday → today
+  const people = [
+    { id: 'mum', name: 'Mum', phone: '1', everyDays: 5, emoji: '👩' },
+    { id: 'tok', name: 'Tok', phone: '2', everyDays: 7, emoji: '👵' },
+  ];
+  const calls = [
+    { id: 'a', date: '2026-12-15', personId: 'mum' },
+    { id: 'b', date: '2026-12-16', personId: 'mum' },
+    { id: 'c', date: '2026-12-08', personId: 'tok' },
+  ];
+  const dates = [{ id: 'd', title: "Mum's birthday", personId: 'mum', date: '1966-12-25', yearly: true, remindDaysBefore: 3 }];
+  const wk = { ...DEFAULT_DATA, people, calls, dates, settings: { ...DEFAULT_DATA.settings, avoidMaghrib: false } };
+  assert.equal(P2.weeklySummary(wk, new Date(2026, 11, 20)), "This week: 2 calls. Tok has been 12 days. Mum's birthday is on Friday.");
+  const w = planReminders(wk, new Date(2026, 11, 16, 12)).find((r: any) => r.kind === 'weekly' || r.kind.includes('weekly'));
+  assert.ok(w, 'weekly check-in missing');
+  assert.equal(w.at.getDay(), 0);
+  // Sunday evening after it went out → next Sunday's
+  const late = planReminders(wk, new Date(2026, 11, 20, 21)).filter((r: any) => r.kind.includes('weekly'));
+  assert.equal(late[0].at.getDate(), 27);
+  // turned off
+  assert.ok(!planReminders({ ...wk, settings: { ...wk.settings, weeklyCheckIn: false } }, new Date(2026, 11, 16, 12)).some((r: any) => r.kind.includes('weekly')));
+  console.log('weekly: ok');
+}
+
+// ---- backup nudge ----
+{
+  const people = [{ id: 'mum', name: 'Mum', phone: '1', everyDays: 5, emoji: '👩' }];
+  const base = { ...DEFAULT_DATA, people, calls: [{ id: 'a', date: '2026-11-01', personId: 'mum' }], settings: { ...DEFAULT_DATA.settings, avoidMaghrib: false, weeklyCheckIn: false } };
+  const never = planReminders(base, new Date(2026, 11, 16, 12)).find((r: any) => r.kind.includes('backup'));
+  assert.ok(never, 'backup nudge missing');
+  assert.equal(st.todayKey(never.at), '2026-12-31'); // Nov 1 + 30 → Dec 1 (past) → Dec 31
+  const saved = planReminders({ ...base, settings: { ...base.settings, lastBackup: '2026-12-10' } }, new Date(2026, 11, 16, 12)).find((r: any) => r.kind.includes('backup'));
+  assert.equal(st.todayKey(saved.at), '2027-01-09');
+  assert.ok(!planReminders({ ...DEFAULT_DATA }, new Date(2026, 11, 16)).some((r: any) => r.kind.includes('backup')), 'no nudge before any data');
+  console.log('backup nudge: ok');
+}
+
+// ---- wishes ----
+{
+  const W = await import(P + 'src/wishes.ts');
+  assert.match(W.wishText("Mum's birthday", 'Mum'), /^Happy birthday, Mum!/);
+  assert.match(W.wishText('Hari Raya', 'Abah'), /^Selamat Hari Raya Aidilfitri, Abah!/);
+  assert.match(W.wishText("Parents' anniversary", 'Mum'), /anniversary/);
+  assert.match(W.wishText('Graduation', 'Tok'), /Thinking of you/);
+  const C = await import(P + 'src/contact.ts');
+  assert.equal(C.messageUrl({ phone: '012-345 6789', via: 'whatsapp' }, 'Hi Mum!'), 'https://wa.me/60123456789?text=Hi%20Mum!');
+  assert.equal(C.messageUrl({ phone: '012-345 6789' }, 'Hi'), 'sms:0123456789&body=Hi');
+  console.log('wishes: ok');
+}
+
+// ---- "call who's due" ----
+{
+  const L = await import(P + 'src/links.ts');
+  assert.equal(L.parseAppLink('calmcall://next')?.action, 'next');
+  const ppl = [
+    { id: 'a', name: 'A', phone: '1', everyDays: 7 },
+    { id: 'b', name: 'B', phone: '2', everyDays: 3 },
+    { id: 'c', name: 'C', everyDays: 1 },
+  ];
+  const calls = [{ personId: 'a', date: '2026-12-10' }, { personId: 'b', date: '2026-12-10' }];
+  assert.equal(L.mostDue(ppl, calls, new Date(2026, 11, 16))?.id, 'b'); // 3 late vs -1; C has no number
+  assert.equal(L.mostDue([...ppl, { id: 'n', name: 'N', phone: '3', everyDays: 30 }], calls, new Date(2026, 11, 16))?.id, 'n'); // never called comes first
+  console.log('most due: ok');
 }
 console.log('ALL OK');

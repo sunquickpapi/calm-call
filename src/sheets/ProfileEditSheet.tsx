@@ -14,7 +14,7 @@ export function ProfileEditSheet(props: { visible: boolean; onClose: () => void 
 
   useEffect(() => {
     if (!props.visible) return;
-    setName(data.settings.myName ?? data.family?.myName ?? '');
+    setName(data.settings.myName ?? '');
     setEmoji(data.settings.myEmoji ?? '');
   }, [props.visible]); // eslint-disable-line react-hooks/exhaustive-deps
 

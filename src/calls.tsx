@@ -1,9 +1,8 @@
 import { createContext, ReactNode, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { Alert, AppState, Linking } from 'react-native';
 import * as ExpoLinking from 'expo-linking';
-import { findLinkPerson, parseAppLink } from './links';
+import { findLinkPerson, mostDue, parseAppLink } from './links';
 import { contactUrl } from './contact';
-import { useFamily } from './family/family';
 import { AfterCallSheet } from './sheets/AfterCallSheet';
 import { haptic } from './ui';
 import { CallEntry, newId, personLabel, todayKey } from './storage';
@@ -16,13 +15,14 @@ type Calls = {
   logCall: (personId: string | null, askAfter?: boolean) => void;
   /** Asks who called you, then logs it. */
   logIncoming: () => void;
+  /** Acts on a Calm Call link (calmcall://call?who=Mum and friends). */
+  openLink: (url: string | null | undefined) => void;
 };
 
 const Ctx = createContext<Calls | null>(null);
 
 export function CallsProvider({ children }: { children: ReactNode }) {
   const { data, update } = useStore();
-  const family = useFamily();
   /** The after-call sheet: which entry, whether you dialled, and whether that entry is new today. */
   const [afterCall, setAfterCall] = useState<{
     id: string;
@@ -38,23 +38,21 @@ export function CallsProvider({ children }: { children: ReactNode }) {
     (personId: string | null): { id: string; fresh: boolean } => {
       const date = todayKey();
       const existing = data.calls.find((c) => c.date === date && c.personId === personId);
-      family.postCall(personId, date); // shares it with the Family Circle (if this person is shared)
       if (existing) return { id: existing.id, fresh: false };
       const now = new Date();
       const entry: CallEntry = { id: newId(), date, personId, time: now.getHours() * 60 + now.getMinutes() };
       update((d) => ({ ...d, calls: [...d.calls, entry] }));
       return { id: entry.id, fresh: true };
     },
-    [data.calls, update, family],
+    [data.calls, update],
   );
 
   /** Takes back a call that didn't happen (only if it was created by this dial, never an earlier real call). */
   const unlog = useCallback(
     (callId: string, personId: string | null, date: string) => {
       update((d) => ({ ...d, calls: d.calls.filter((x) => x.id !== callId) }));
-      family.removeCall(personId, date);
     },
-    [update, family],
+    [update],
   );
   const latestUnlog = useRef(unlog);
   latestUnlog.current = unlog;
@@ -107,42 +105,50 @@ export function CallsProvider({ children }: { children: ReactNode }) {
     ]);
   }, [data.people, logCall]);
 
-  // ---- Links from the Shortcuts app ("Open URLs"): calmcall://call?who=Mum, calmcall://log?who=Dad, calmcall://incoming ----
-  const latest = useRef({ people: data.people, startCall, logCall, logIncoming });
-  latest.current = { people: data.people, startCall, logCall, logIncoming };
+  // ---- Calm Call links (Shortcuts app, quick actions, the widget):
+  //      calmcall://call?who=Mum · calmcall://log?who=Dad · calmcall://incoming · calmcall://next ----
+  const latest = useRef({ people: data.people, calls: data.calls, startCall, logCall, logIncoming });
+  latest.current = { people: data.people, calls: data.calls, startCall, logCall, logIncoming };
 
-  useEffect(() => {
-    const handle = (url: string | null) => {
-      const link = parseAppLink(url);
-      if (!link) return;
-      const { people, startCall: call, logCall: log, logIncoming: incoming } = latest.current;
-      if (link.action === 'incoming') {
-        incoming();
-        return;
-      }
-      const person = findLinkPerson(people, link);
-      if (!person) {
-        Alert.alert(
-          link.who ? `No one called "${link.who}"` : 'Who is this for?',
-          link.who ? 'Check the name in the shortcut matches the name in Calm Call.' : 'Add ?who= and their name to the end of the link.',
-        );
-        return;
-      }
-      if (link.action === 'call') {
-        if (person.phone) call(person.id);
-        else Alert.alert(`No number for ${person.name}`, 'Add one in Profile → People.');
-      } else {
-        log(person.id);
-        Alert.alert('Logged', `Call with ${person.name} saved for today.`);
-      }
-    };
-    ExpoLinking.getInitialURL().then(handle);
-    const sub = ExpoLinking.addEventListener('url', (e) => handle(e.url));
-    return () => sub.remove();
+  const openLink = useCallback((url: string | null | undefined) => {
+    const link = parseAppLink(url);
+    if (!link) return;
+    const { people, calls, startCall: call, logCall: log, logIncoming: incoming } = latest.current;
+    if (link.action === 'incoming') {
+      incoming();
+      return;
+    }
+    if (link.action === 'next') {
+      const next = mostDue(people, calls);
+      if (next) call(next.id);
+      else Alert.alert('No one to call yet', 'Add someone with a phone number in Profile → People.');
+      return;
+    }
+    const person = findLinkPerson(people, link);
+    if (!person) {
+      Alert.alert(
+        link.who ? `No one called "${link.who}"` : 'Who is this for?',
+        link.who ? 'Check the name in the shortcut matches the name in Calm Call.' : 'Add ?who= and their name to the end of the link.',
+      );
+      return;
+    }
+    if (link.action === 'call') {
+      if (person.phone) call(person.id);
+      else Alert.alert(`No number for ${person.name}`, 'Add one in Profile → People.');
+    } else {
+      log(person.id);
+      Alert.alert('Logged', `Call with ${person.name} saved for today.`);
+    }
   }, []);
 
+  useEffect(() => {
+    ExpoLinking.getInitialURL().then(openLink);
+    const sub = ExpoLinking.addEventListener('url', (e) => openLink(e.url));
+    return () => sub.remove();
+  }, [openLink]);
+
   return (
-    <Ctx.Provider value={{ startCall, logCall, logIncoming }}>
+    <Ctx.Provider value={{ startCall, logCall, logIncoming, openLink }}>
       {children}
       <AfterCallSheet
         callId={afterCall?.id ?? null}
